@@ -1,8 +1,14 @@
-const { app } = require('electron');
+const { app, ipcMain } = require('electron');
 const Store = require('electron-store');
 const { createOverlay } = require('./overlay-window');
 const { wirePassthrough } = require('./passthrough');
-const { createTray } = require('./tray');
+const { createCatMenus } = require('./tray');
+const { createChase } = require('./chase');
+const { createMoodStore } = require('./mood-store');
+const { createAppearance } = require('./appearance');
+const { createNameDialog } = require('./name-dialog');
+const { createReminders } = require('./reminders');
+const { createDesktopFeatures } = require('./desktop-features');
 const { applyAutostart } = require('./autostart');
 
 const gotLock = app.requestSingleInstanceLock();
@@ -16,14 +22,47 @@ if (!gotLock) {
     if ('autostart' in patch) applyAutostart(patch.autostart);
   };
 
+  const moodStore = createMoodStore(store);
   let win = null;
-  let tray = null; // keep a reference so the tray isn't garbage-collected
+  let chase = null;
+  let appearance = null;
+  let reminders = null;
+  let desktop = null;
+  let menus = null;
+
+  const fromCat = (event) => win && !win.isDestroyed() && event.sender === win.webContents;
+  ipcMain.handle('cat:load-state', (event) => {
+    if (!fromCat(event)) return null;
+    return {
+      mood: moodStore.read(),
+      muted: getState().muted,
+      chase: chase.getState(),
+      appearance: appearance.getState(),
+      pomodoro: reminders.getState().pomodoro,
+      desktop: desktop.getSnapshot(),
+    };
+  });
+  ipcMain.on('cat:save-mood', (event, mood) => {
+    if (fromCat(event)) moodStore.update(mood);
+  });
+  ipcMain.on('cat:context-menu', (event) => {
+    if (fromCat(event)) menus.openContextMenu();
+  });
+
   app.whenReady().then(() => {
     applyAutostart(store.get('autostart'));
     win = createOverlay();
     wirePassthrough(win);
-    tray = createTray(win, getState, setState);
+    chase = createChase(win);
+    const refreshMenus = () => menus?.refresh();
+    appearance = createAppearance(win, store, refreshMenus);
+    reminders = createReminders(win, store, refreshMenus);
+    desktop = createDesktopFeatures(win, store, refreshMenus);
+    const openNameDialog = createNameDialog(win, appearance);
+    menus = createCatMenus(win, { getState, setState, chase, appearance, openNameDialog, reminders, desktop });
+    win.webContents.once('did-finish-load', desktop.start);
   });
-  app.on('second-instance', () => { if (win) win.show(); });
+  app.on('before-quit', moodStore.flush);
+  app.on('second-instance', () => { if (win && !win.isDestroyed()) win.show(); });
   app.on('window-all-closed', () => app.quit());
 }

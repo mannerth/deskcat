@@ -42,3 +42,13 @@ test('muted plays nothing', () => {
   a.cue('meow');
   expect(f.played).toEqual([]);
 });
+
+test('a reminder can bypass the ambient cooldown while still respecting mute', () => {
+  const f = fake();
+  const a = new AudioManager({ player: f, now: () => 0 });
+  a.cue('meow');
+  a.cue('meow', { priority: true });
+  a.setMuted(true);
+  a.cue('meow', { priority: true });
+  expect(f.played).toEqual(['meow', 'meow']);
+});

@@ -7,11 +7,11 @@ class AudioManager {
     this.lastPlayed = {}; // name -> timestamp
   }
   setMuted(m) { this.muted = m; }
-  cue(name) {
+  cue(name, { priority = false } = {}) {
     if (!name || this.muted) return;
     const t = this.now();
     const last = this.lastPlayed[name];
-    if (last !== undefined && t - last < this.cooldownMs) return;
+    if (!priority && last !== undefined && t - last < this.cooldownMs) return;
     this.lastPlayed[name] = t;
     this.player.play(name);
   }

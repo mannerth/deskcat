@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Cat name</title>
+  <style>
+    :root { color-scheme: dark; }
+    body { box-sizing: border-box; margin: 0; padding: 22px; background: #25212f; color: #f6f0fc; font: 14px system-ui, sans-serif; }
+    label { display: block; margin-bottom: 8px; font-weight: 600; }
+    input, button { box-sizing: border-box; font: inherit; }
+    input { width: 100%; padding: 9px 11px; border: 1px solid #6d637c; border-radius: 7px; background: #1b1823; color: inherit; }
+    :focus-visible { outline: 2px solid #e8b7eb; outline-offset: 2px; }
+    footer { display: flex; gap: 8px; justify-content: flex-end; margin-top: 18px; }
+    button { min-width: 72px; padding: 6px 12px; border: 1px solid #6d637c; border-radius: 7px; background: #34303f; color: inherit; cursor: pointer; }
+    button[type="submit"] { border-color: #e8b7eb; background: #e8b7eb; color: #25212f; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <form>
+    <label for="name">Name</label>
+    <input id="name" name="name" placeholder="DeskCat" autocomplete="off" autofocus />
+    <footer>
+      <button id="cancel" type="button">Cancel</button>
+      <button type="submit">Save</button>
+    </footer>
+  </form>
+  <script>
+    const parameters = new URLSearchParams(location.search);
+    const nameInput = document.getElementById('name');
+    nameInput.maxLength = Number(parameters.get('maxLength')) || 24;
+    nameInput.value = parameters.get('name') || '';
+    nameInput.select();
+    document.querySelector('form').addEventListener('submit', (event) => {
+      event.preventDefault();
+      window.catName.save(nameInput.value);
+    });
+    document.getElementById('cancel').addEventListener('click', () => window.close());
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') window.close();
+    });
+  </script>
+</body>
+</html>

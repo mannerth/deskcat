@@ -1,11 +1,12 @@
 const { app } = require('electron');
 
 function applyAutostart(enabled) {
-  app.setLoginItemSettings({
-    openAtLogin: !!enabled,
-    path: process.execPath,
-    args: [],
-  });
+  const settings = { openAtLogin: !!enabled };
+  if (process.platform === 'win32') {
+    settings.path = process.execPath;
+    settings.args = app.isPackaged ? [] : ['"' + app.getAppPath() + '"'];
+  }
+  app.setLoginItemSettings(settings);
 }
 
 module.exports = { applyAutostart };

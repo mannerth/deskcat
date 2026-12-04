@@ -54,3 +54,27 @@ test('playful when happy and rested', () => {
   const m = new MoodModel({ hunger: 0, energy: 80, happiness: 90 });
   expect(m.dominantMood(noon)).toBe('playful');
 });
+
+test('restores saved meters and applies offline changes', () => {
+  const m = new MoodModel({ hunger: 28, energy: 70, happiness: 60 });
+  const restored = new MoodModel();
+  const twoHours = 2 * 60 * 60 * 1000;
+  const saved = { ...m.snapshot(), savedAt: noon.getTime() - twoHours };
+
+  expect(restored.restore(saved, noon.getTime())).toBe(twoHours);
+  expect(restored.snapshot()).toEqual({ hunger: 44, energy: 90, happiness: 52 });
+});
+
+test('caps offline changes and tolerates invalid saves or a clock that moved back', () => {
+  const m = new MoodModel();
+  const starting = m.snapshot();
+  expect(m.restore({ hunger: '80', energy: 20, happiness: 0 }, noon.getTime())).toBe(0);
+  expect(m.snapshot()).toEqual(starting);
+
+  const saved = { hunger: 40, energy: 80, happiness: 70, savedAt: night.getTime() };
+  expect(m.restore(saved, noon.getTime())).toBe(0);
+  expect(m.snapshot()).toEqual({ hunger: 40, energy: 80, happiness: 70 });
+
+  m.restore({ ...saved, savedAt: 0 }, noon.getTime());
+  expect(m.snapshot()).toEqual({ hunger: 100, energy: 100, happiness: 22 });
+});

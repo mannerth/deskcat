@@ -126,8 +126,35 @@ crashes over a missing asset.
 |--------|--------|
 | Single-click the cat | pet it (purr + ❤️) |
 | Double-click the cat | play (yarn 🧶) |
-| Click & drag | move the cat |
-| **Right-click the tray icon** | Feed 🍖 · Sleep 💤 · Play · Mute · Start with system · Quit |
+| Click, drag, and release | move the cat, then watch it drop and bounce |
+| Right-click the cat | Feed · Sleep · Play · View status · Chase mode · Appearance · Reminders · Desktop features |
+| **Right-click the tray icon** | All cat actions · Mute · Start with system · Quit |
+
+Choose **Follow cursor** or **Laser pointer** under **Chase mode** to start a
+chase. **View status** shows hunger, energy, and happiness. DeskCat saves those
+values between launches and adjusts them for time away.
+
+**Appearance** offers three coats, three sizes (48 / 64 / 96 px), and a custom
+name. **Import sprite sheet** adds a 384 × 288 PNG with the default 12 × 9
+layout of 32 × 32 frames. Imported sheets and appearance choices are kept
+between launches.
+
+**Reminders** starts a 25-minute Pomodoro followed by a 5-minute break. View
+the countdown in **View status**, or pause, resume, or cancel from the menu.
+Enable stand-up reminders after 50 minutes of continuous computer activity or
+water reminders every 60 minutes. The cat runs to the center and shows a
+message when a reminder is due.
+
+**Desktop features** can be enabled independently.
+
+- **Perch on active window** follows the top edge of an active window on the
+  cat’s display. The cat can walk, sleep, or land on the edge after a drop.
+- **Input rhythm** animates keyboard and mouse presses using timing and counts.
+  macOS may ask for Input Monitoring permission.
+- **System status and nudges** adds CPU, memory, and battery readings to
+  **View status**. The cat yawns on low battery, sweats under sustained load,
+  and shows a bedtime bubble after 15 minutes of activity between 11 p.m. and
+  6 a.m.
 
 The tray icon lives in the notification area (Windows: bottom-right by the
 clock — click the `^` to show hidden icons; macOS: the menu bar, top-right).

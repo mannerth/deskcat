@@ -1,36 +1,82 @@
-// Emits input events: {type:'drag-start'|'drag-move'|'drag-end'|'pet'|'play', x, y}
-// getCatRect() returns the cat's current screen rect {x,y,w,h}.
+// getCatRect() returns { x, y, w, h } in canvas coordinates.
 function createInputHandler(canvas, getCatRect, emit, reportHover) {
-  let dragging = false;
+  let dragStart = null;
   let movedDuringDrag = false;
+  let pointer = null;
+  let hovering = false;
 
-  const inCat = (e) => {
+  const point = (e) => ({ x: e.clientX, y: e.clientY });
+  const inCat = ({ x, y }) => {
     const r = getCatRect();
-    return e.clientX >= r.x && e.clientX <= r.x + r.w &&
-           e.clientY >= r.y && e.clientY <= r.y + r.h;
+    return x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
   };
 
+  function refreshHover() {
+    const over = dragStart !== null || (pointer !== null && inCat(pointer));
+    if (over !== hovering) {
+      hovering = over;
+      reportHover(over);
+    }
+  }
+
+  function hasDraggedTo(at) {
+    return movedDuringDrag || Math.hypot(at.x - dragStart.x, at.y - dragStart.y) >= 3;
+  }
+
+  function finishDrag(at) {
+    const moved = hasDraggedTo(at);
+    dragStart = null;
+    emit({ type: 'drag-end', ...at, moved });
+    if (!moved) emit({ type: 'pet', ...at });
+    refreshHover();
+  }
+
   canvas.addEventListener('mousemove', (e) => {
-    reportHover(inCat(e));
-    if (dragging) { movedDuringDrag = true; emit({ type: 'drag-move', x: e.clientX, y: e.clientY }); }
+    pointer = point(e);
+    if (dragStart && e.buttons === 0) {
+      finishDrag(pointer);
+      return;
+    }
+    if (dragStart && hasDraggedTo(pointer)) {
+      movedDuringDrag = true;
+      emit({ type: 'drag-move', ...pointer });
+    }
+    refreshHover();
+  });
+
+  canvas.addEventListener('mouseleave', () => {
+    pointer = null;
+    refreshHover();
   });
 
   canvas.addEventListener('mousedown', (e) => {
-    if (!inCat(e)) return;
-    dragging = true; movedDuringDrag = false;
-    emit({ type: 'drag-start', x: e.clientX, y: e.clientY });
+    if (e.button !== 0) return;
+    pointer = point(e);
+    if (!inCat(pointer)) return;
+    dragStart = pointer;
+    movedDuringDrag = false;
+    emit({ type: 'drag-start', ...pointer });
+    refreshHover();
   });
 
   window.addEventListener('mouseup', (e) => {
-    if (!dragging) return;
-    dragging = false;
-    emit({ type: 'drag-end', x: e.clientX, y: e.clientY });
-    if (!movedDuringDrag) emit({ type: 'pet', x: e.clientX, y: e.clientY }); // click w/o move = pet
+    if (e.button !== 0 || !dragStart) return;
+    pointer = point(e);
+    finishDrag(pointer);
   });
 
   canvas.addEventListener('dblclick', (e) => {
-    if (inCat(e)) emit({ type: 'play', x: e.clientX, y: e.clientY });
+    const at = point(e);
+    if (e.button === 0 && inCat(at)) emit({ type: 'play', ...at });
   });
+
+  canvas.addEventListener('contextmenu', (e) => {
+    if (dragStart || !inCat(point(e))) return;
+    e.preventDefault();
+    emit({ type: 'context-menu' });
+  });
+
+  return refreshHover;
 }
 
 module.exports = { createInputHandler };

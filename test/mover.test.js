@@ -39,3 +39,37 @@ test('randomWanderPoint stays in bounds (uses injected rng)', () => {
   expect(p.x).toBeLessThanOrEqual(bounds.w - 64);
   expect(p.y).toBeLessThanOrEqual(bounds.h - 64);
 });
+
+test('chases the pointer at a run and stops short of its hit area', () => {
+  const m = new Mover({ x: 80, y: 80, speed: 70, bounds });
+  const target = { x: 300, y: 112 };
+
+  expect(m.chase(target, 0.1)).toBe(true);
+  expect(m.x).toBeGreaterThan(87);
+  expect(m.facing).toBe(1);
+
+  m.chase(target, 2);
+  expect(m.x + m.footprint.w).toBeLessThan(target.x);
+  expect(m.chase(target, 0.1)).toBe(false);
+});
+
+test('falls after a drop, rebounds once, and settles at the work area bottom', () => {
+  const m = new Mover({ x: 80, y: 100, bounds });
+  m.startFall();
+  m.updateFall(0.05);
+  expect(m.y).toBeGreaterThan(100);
+
+  let touchedFloor = false;
+  let rebounded = false;
+  for (let i = 0; i < 150 && m.falling; i += 1) {
+    m.updateFall(0.02);
+    expect(m.y).toBeLessThanOrEqual(m.floorY);
+    if (m.y === m.floorY) touchedFloor = true;
+    if (touchedFloor && m.y < m.floorY) rebounded = true;
+  }
+
+  expect(rebounded).toBe(true);
+  expect(m.falling).toBe(false);
+  expect(m.y).toBe(bounds.h - m.footprint.h);
+  expect(m.x).toBe(80);
+});

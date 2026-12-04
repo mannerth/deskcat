@@ -15,6 +15,23 @@ class MoodModel {
     this.happiness = init.happiness ?? 50;
   }
 
+  snapshot() {
+    return { hunger: this.hunger, energy: this.energy, happiness: this.happiness };
+  }
+
+  restore(snapshot, now = Date.now()) {
+    if (!snapshot) return 0;
+    const { hunger, energy, happiness, savedAt } = snapshot;
+    if (![hunger, energy, happiness].every(Number.isFinite)) return 0;
+
+    const awayMs = Number.isFinite(savedAt) ? Math.max(0, now - savedAt) : 0;
+    const awayHours = Math.min(12, awayMs / 3_600_000);
+    this.hunger = clamp(clamp(hunger) + awayHours * 8);
+    this.energy = clamp(clamp(energy) + awayHours * 10);
+    this.happiness = clamp(clamp(happiness) - awayHours * 4);
+    return awayMs;
+  }
+
   // state: 'active' | 'resting' | 'sleeping'
   tick(dtSeconds, now, state = 'resting') {
     this.hunger = clamp(this.hunger + RATES.hungerPerSec * dtSeconds);

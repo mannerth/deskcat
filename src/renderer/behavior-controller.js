@@ -1,6 +1,10 @@
 // State shape: { name, anim, sound|null, moodState, transient? }
 const STATES = {
   DRAGGED:   { name: 'DRAGGED',   anim: 'idle',  sound: null,    moodState: 'active' },
+  FALLING:   { name: 'FALLING',   anim: 'idle',  sound: null,    moodState: 'active' },
+  CHASE:     { name: 'CHASE',     anim: 'run',   sound: null,    moodState: 'active' },
+  BEAT:      { name: 'BEAT',      anim: 'paw',   sound: null,    moodState: 'active' },
+  YAWN:      { name: 'YAWN',      anim: 'yawn',  sound: null,    moodState: 'resting' },
   EAT:       { name: 'EAT',       anim: 'lick',  sound: 'chirp', moodState: 'active' },
   BEG:       { name: 'BEG',       anim: 'paw',   sound: 'beg',   moodState: 'resting' },
   SLEEP:     { name: 'SLEEP',     anim: 'sleep', sound: 'snore', moodState: 'sleeping' },
@@ -24,6 +28,7 @@ class BehaviorController {
         case 'drag-start': return (this.current = STATES.DRAGGED);
         case 'feed':       return (this.current = STATES.EAT);
         case 'play':       return (this.current = STATES.PLAY);
+        case 'sleep':      return (this.current = STATES.SLEEP);
         case 'pet': // transient; grumble if disturbed while sleepy/tired, else purr
           return (mood === 'sleepy' || mood === 'tired') ? STATES.PET_GRUMPY : STATES.PET_REACT;
       }

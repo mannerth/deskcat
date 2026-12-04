@@ -6,10 +6,94 @@
     html, body { margin: 0; padding: 0; overflow: hidden; background: transparent; }
     #stage { position: fixed; inset: 0; }
     #debug { position: fixed; top: 8px; left: 8px; color: #0f0; font: 14px monospace; display: none; }
+
+    #status-bubble {
+      position: fixed;
+      top: 0;
+      left: 0;
+      box-sizing: border-box;
+      width: min(200px, calc(100vw - 16px));
+      padding: 10px 12px;
+      border: 1px solid #575165;
+      border-radius: 12px;
+      background: #25212f;
+      box-shadow: 0 4px 14px #10101766;
+      color: #f6f0fc;
+      font: 12px/1.3 system-ui, sans-serif;
+      pointer-events: none;
+    }
+    #status-bubble strong { display: block; margin-bottom: 6px; font-size: 13px; }
+    #status-cat-name { margin-bottom: 4px; color: #dbbfe7; font-weight: 600; overflow-wrap: anywhere; }
+    #status-extra-note { margin: -2px 0 7px; white-space: pre-line; color: #e3dbe9; }
+    #status-timer {
+      margin-top: 8px;
+      padding-top: 6px;
+      border-top: 1px solid #51485c;
+      color: #ebd0f3;
+      font-variant-numeric: tabular-nums;
+    }
+    .status-row {
+      --bar: #f3ad74;
+      display: grid;
+      grid-template-columns: 60px 1fr 24px;
+      align-items: center;
+      gap: 6px;
+      margin-top: 4px;
+      color: #e3dbe9;
+    }
+    .status-row[data-mood="energy"] { --bar: #83d8b6; }
+    .status-row[data-mood="happiness"] { --bar: #efa5ce; }
+    .status-row progress { width: 100%; height: 6px; appearance: none; }
+    .status-row progress::-webkit-progress-bar { background: #443e50; border-radius: 3px; }
+    .status-row progress::-webkit-progress-value { background: var(--bar); border-radius: 3px; }
+    .status-row span:last-child { grid-column: 3; text-align: right; font-variant-numeric: tabular-nums; }
+    #status-system { margin-top: 8px; padding-top: 4px; border-top: 1px solid #51485c; }
+    [data-system] { grid-template-columns: 60px 1fr 32px; }
+    [data-system="cpu"] { --bar: #f6c77e; }
+    [data-system="memory"] { --bar: #abd0ff; }
+    [data-system="battery"] { --bar: #88cdb5; }
   </style>
 </head>
 <body>
   <canvas id="stage"></canvas>
+  <aside id="status-bubble" aria-label="Cat status" hidden>
+    <div id="status-cat-name" hidden></div>
+    <strong></strong>
+    <p id="status-extra-note" hidden></p>
+    <div class="status-row" data-mood="hunger">
+      <span id="status-hunger">Hunger</span>
+      <progress aria-labelledby="status-hunger" max="100" value="0"></progress>
+      <span></span>
+    </div>
+    <div class="status-row" data-mood="energy">
+      <span id="status-energy">Energy</span>
+      <progress aria-labelledby="status-energy" max="100" value="0"></progress>
+      <span></span>
+    </div>
+    <div class="status-row" data-mood="happiness">
+      <span id="status-happiness">Happiness</span>
+      <progress aria-labelledby="status-happiness" max="100" value="0"></progress>
+      <span></span>
+    </div>
+    <section id="status-system" aria-label="System status" hidden>
+      <div class="status-row" data-system="cpu">
+        <span id="status-cpu">CPU</span>
+        <progress aria-labelledby="status-cpu" max="100" value="0"></progress>
+        <span></span>
+      </div>
+      <div class="status-row" data-system="memory">
+        <span id="status-memory">Memory</span>
+        <progress aria-labelledby="status-memory" max="100" value="0"></progress>
+        <span></span>
+      </div>
+      <div class="status-row" data-system="battery">
+        <span id="status-battery">Battery</span>
+        <progress aria-labelledby="status-battery" max="100" value="0"></progress>
+        <span></span>
+      </div>
+    </section>
+    <div id="status-timer" hidden></div>
+  </aside>
   <div id="debug">cat booting…</div>
   <script src="./loop.js"></script>
 </body>

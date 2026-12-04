@@ -7,7 +7,7 @@ function makeTarget() {
     fire: (type, ev) => { if (handlers[type]) handlers[type](ev); },
   };
 }
-const at = (x, y) => ({ clientX: x, clientY: y });
+const at = (x, y, button = 0) => ({ clientX: x, clientY: y, button, preventDefault: jest.fn() });
 
 describe('createInputHandler', () => {
   let canvas, emitted, hovers;
@@ -49,6 +49,32 @@ describe('createInputHandler', () => {
     expect(types).toContain('drag-move');
     expect(types).toContain('drag-end');
     expect(types).not.toContain('pet');
+    expect(emitted.find(({ type }) => type === 'drag-end').moved).toBe(true);
+  });
+
+  test('keeps taking mouse input while dragging outside the cat', () => {
+    canvas.fire('mousedown', at(120, 120));
+    canvas.fire('mousemove', { ...at(50, 50), buttons: 1 });
+    expect(hovers).toEqual([true]);
+
+    global.window.fire('mouseup', at(50, 50));
+    expect(hovers).toEqual([true, false]);
+    expect(emitted.at(-1)).toEqual({ type: 'drag-end', x: 50, y: 50, moved: true });
+  });
+
+  test('right-click on the cat opens its menu without starting a drag or pet', () => {
+    const rightClick = at(120, 120, 2);
+    canvas.fire('mousedown', rightClick);
+    global.window.fire('mouseup', rightClick);
+    canvas.fire('contextmenu', rightClick);
+
+    expect(rightClick.preventDefault).toHaveBeenCalledTimes(1);
+    expect(emitted).toEqual([{ type: 'context-menu' }]);
+
+    const outside = at(10, 10, 2);
+    canvas.fire('contextmenu', outside);
+    expect(outside.preventDefault).not.toHaveBeenCalled();
+    expect(emitted).toHaveLength(1);
   });
 
   test('double-click on the cat emits play', () => {
