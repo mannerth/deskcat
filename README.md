@@ -5,6 +5,9 @@ desktop, naps, plays, gets hungry, and reacts to you — pet it, drag it, feed i
 Built with Electron; the desktop stays fully usable (the cat is click-through
 everywhere except on its own body).
 
+DeskCat follows the system’s preferred languages and supports English and
+Simplified Chinese. [简体中文说明](开发文档.md#简体中文界面)
+
 <p align="center">
   <img src="docs/demo.gif" alt="DeskCat — a cat wandering the desktop" width="600">
 </p>
@@ -128,7 +131,7 @@ crashes over a missing asset.
 | Double-click the cat | play (yarn 🧶) |
 | Click, drag, and release | move the cat, then watch it drop and bounce |
 | Right-click the cat | Feed · Sleep · Play · View status · Chase mode · Appearance · Reminders · Desktop features |
-| **Right-click the tray icon** | All cat actions · Mute · Start with system · Quit |
+| **Open the tray or menu bar icon** | All cat actions · Mute · Start at login · Quit |
 
 Choose **Follow cursor** or **Laser pointer** under **Chase mode** to start a
 chase. **View status** shows hunger, energy, and happiness. DeskCat saves those
@@ -150,7 +153,8 @@ message when a reminder is due.
 - **Perch on active window** follows the top edge of an active window on the
   cat’s display. The cat can walk, sleep, or land on the edge after a drop.
 - **Input rhythm** animates keyboard and mouse presses using timing and counts.
-  macOS may ask for Input Monitoring permission.
+  On macOS, grant the packaged app access under **System Settings → Privacy &amp;
+  Security → Input Monitoring**, then reopen DeskCat and enable the feature.
 - **System status and nudges** adds CPU, memory, and battery readings to
   **View status**. The cat yawns on low battery, sweats under sustained load,
   and shows a bedtime bubble after 15 minutes of activity between 11 p.m. and
@@ -158,6 +162,7 @@ message when a reminder is due.
 
 The tray icon lives in the notification area (Windows: bottom-right by the
 clock — click the `^` to show hidden icons; macOS: the menu bar, top-right).
+On macOS, the packaged app's menu bar icon has the **Start at login** switch.
 
 ## 📦 Build a standalone app
 
@@ -168,6 +173,9 @@ npm run dist
 Builds for **your current OS** into `dist/`:
 - Windows → `dist/DeskCat-win32-x64/DeskCat.exe`
 - macOS → `dist/DeskCat-darwin-<arch>/DeskCat.app`
+
+See [the macOS build instructions](开发文档.md#安装打包与发布) for architecture
+and signing details.
 
 Double-click to run; the folder is self-contained and portable. (We use
 [`@electron/packager`](https://github.com/electron/packager), which needs no
@@ -187,8 +195,8 @@ but requires Developer Mode/admin to unpack its signing tools.)
 npm test
 ```
 
-The pure-logic core (mood model, behavior state machine, animation timing,
-movement, audio cooldowns) is covered by Jest — 36 tests.
+Jest covers the mood model, behavior, animation, movement, input handling,
+desktop features, and reminder scheduling.
 
 ## 🧠 How it works
 
@@ -202,7 +210,7 @@ The full design spec and implementation plan live in `docs/superpowers/`.
 ## 💻 Platform support
 
 - **Windows 10/11** — ✅ fully supported
-- **macOS** — ✅ supported (you may need to allow Screen/Accessibility access)
+- **macOS** — Apple Silicon and Intel builds, with Input Monitoring permission for Input rhythm.
 - **Linux** — may work, but transparency & always-on-top depend on your
   compositor (untested).
 

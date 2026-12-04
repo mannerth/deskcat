@@ -5,13 +5,11 @@
 // Clip KEYS (idle/walk/run/sit/lick/paw/yarn/sleep) are referenced by other modules.
 const SPRITE_DIMENSIONS = { width: 384, height: 288 };
 const COATS = {
-  black: { label: 'Black' },
+  black: {},
   ginger: {
-    label: 'Ginger',
     palette: { 0x322b28: [194, 107, 57], 0x222034: [130, 62, 40], 0x221c1a: [73, 38, 32] },
   },
   silver: {
-    label: 'Silver',
     palette: { 0x322b28: [151, 166, 180], 0x222034: [89, 104, 128], 0x221c1a: [49, 57, 76] },
   },
 };

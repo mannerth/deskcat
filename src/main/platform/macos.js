@@ -4,6 +4,36 @@ const DOWN_EVENTS = [10, 1, 3, 25]; // key, left, right, and other mouse button
 const ON_SCREEN_WINDOWS = 0x01 | 0x10;
 const UTF8 = 0x08000100;
 const SINT32 = 3;
+const FLOAT64 = 6;
+const HOST_VM_INFO64 = 4;
+const HOST_VM_INFO64_REV1_COUNT = 38;
+
+function frontmostPidReader(ffi) {
+  const objc = ffi.load('/usr/lib/libobjc.A.dylib');
+  const getClass = objc.func('void * objc_getClass(str name)');
+  const selector = objc.func('void * sel_registerName(str name)');
+  const send = objc.func('void * objc_msgSend(void * receiver, void * selector)');
+  const sendPid = objc.func('int32_t objc_msgSend(void * receiver, void * selector)');
+  const drain = objc.func('void objc_msgSend(void * receiver, void * selector)');
+  const workspaceClass = getClass('NSWorkspace');
+  const poolClass = getClass('NSAutoreleasePool');
+  const sharedWorkspace = selector('sharedWorkspace');
+  const frontmostApplication = selector('frontmostApplication');
+  const processIdentifier = selector('processIdentifier');
+  const newPool = selector('new');
+  const drainPool = selector('drain');
+
+  return () => {
+    const pool = send(poolClass, newPool);
+    try {
+      const workspace = send(workspaceClass, sharedWorkspace);
+      const application = send(workspace, frontmostApplication);
+      return application ? sendPid(application, processIdentifier) : null;
+    } finally {
+      drain(pool, drainPool);
+    }
+  };
+}
 
 function createMacAdapter() {
   const ffi = require('koffi');
@@ -11,6 +41,19 @@ function createMacAdapter() {
   const graphics = framework('CoreGraphics');
   const foundation = framework('CoreFoundation');
   const ioKit = framework('IOKit');
+  framework('AppKit');
+  const frontmostPid = frontmostPidReader(ffi);
+
+  const system = ffi.load('/usr/lib/libSystem.B.dylib');
+  const machHost = system.func('uint32_t mach_host_self()')();
+  const machTask = ffi.decode(system.symbol('mach_task_self_', 'uint32_t'), 'uint32_t');
+  const deallocatePort = system.func('int mach_port_deallocate(uint32_t task, uint32_t name)');
+  const hostPageSize = system.func('int host_page_size(uint32_t host, void * size)');
+  const hostStatistics = system.func('int host_statistics64(uint32_t host, int32_t flavor, void * stats, void * count)');
+  const pageSizeBuffer = Buffer.alloc(8);
+  const pageSize = hostPageSize(machHost, pageSizeBuffer) === 0 ? Number(pageSizeBuffer.readBigUInt64LE()) : 0;
+  const memoryStats = Buffer.alloc(HOST_VM_INFO64_REV1_COUNT * 4);
+  const wordCount = Buffer.alloc(4);
 
   const windowList = graphics.func('void * CGWindowListCopyWindowInfo(uint32_t options, uint32_t referenceWindow)');
   const readRect = graphics.func('bool CGRectMakeWithDictionaryRepresentation(void * dictionary, void * rect)');
@@ -24,13 +67,14 @@ function createMacAdapter() {
   const arrayGet = foundation.func('void * CFArrayGetValueAtIndex(void * array, int64_t index)');
   const get = foundation.func('void * CFDictionaryGetValue(void * dictionary, void * key)');
   const equal = foundation.func('bool CFEqual(void * left, void * right)');
+  const getBoolean = foundation.func('bool CFBooleanGetValue(void * value)');
   const getNumber = foundation.func('bool CFNumberGetValue(void * number, int32_t type, void * value)');
   const keys = Object.fromEntries([
-    'kCGWindowOwnerPID', 'kCGWindowLayer', 'kCGWindowNumber', 'kCGWindowBounds',
-    'Current Capacity', 'Max Capacity', 'Power Source State', 'AC Power', 'Type', 'InternalBattery',
+    'kCGWindowOwnerPID', 'kCGWindowLayer', 'kCGWindowNumber', 'kCGWindowBounds', 'kCGWindowAlpha',
+    'Current Capacity', 'Max Capacity', 'Power Source State', 'Battery Power', 'Type', 'InternalBattery', 'Is Present',
   ].map((name) => [name, makeKey(null, name, UTF8)]));
 
-  const number = Buffer.alloc(4);
+  const number = Buffer.alloc(8);
   const rectangle = Buffer.alloc(32); // CGRect stores four CGFloat values on 64-bit macOS.
 
   function valueOf(dictionary, name) { return get(dictionary, keys[name]); }
@@ -41,7 +85,9 @@ function createMacAdapter() {
   }
 
   function frontWindow() {
-    // The on-screen list is front-to-back. Only normal windows are suitable perches.
+    const pid = frontmostPid();
+    if (!pid || pid === process.pid) return null;
+    // Choose the frontmost visible normal window belonging to the active app.
     const list = windowList(ON_SCREEN_WINDOWS, 0);
     if (!list) return null;
     try {
@@ -49,7 +95,10 @@ function createMacAdapter() {
       for (let i = 0; i < count; i += 1) {
         const entry = arrayGet(list, i);
         if (readNumber(entry, 'kCGWindowLayer') !== 0
-          || readNumber(entry, 'kCGWindowOwnerPID') === process.pid) continue;
+          || readNumber(entry, 'kCGWindowOwnerPID') !== pid) continue;
+
+        const alpha = valueOf(entry, 'kCGWindowAlpha');
+        if (alpha && getNumber(alpha, FLOAT64, number) && number.readDoubleLE() <= 0) continue;
 
         const id = readNumber(entry, 'kCGWindowNumber');
         const bounds = valueOf(entry, 'kCGWindowBounds');
@@ -78,12 +127,16 @@ function createMacAdapter() {
         const description = powerDescription(info, arrayGet(sources, i));
         if (!description) continue;
         const type = valueOf(description, 'Type');
-        if (type && !equal(type, keys.InternalBattery)) continue;
+        const present = valueOf(description, 'Is Present');
+        if (!type || !equal(type, keys.InternalBattery) || (present && !getBoolean(present))) continue;
         const current = readNumber(description, 'Current Capacity');
         const maximum = readNumber(description, 'Max Capacity');
         if (current === null || current < 0 || !(maximum > 0)) continue;
         const state = valueOf(description, 'Power Source State');
-        return { percent: Math.min(100, Math.round(current / maximum * 100)), onBattery: !!state && !equal(state, keys['AC Power']) };
+        return {
+          percent: Math.min(100, Math.round(current / maximum * 100)),
+          onBattery: !!state && equal(state, keys['Battery Power']),
+        };
       }
       return null;
     } finally {
@@ -92,11 +145,21 @@ function createMacAdapter() {
     }
   }
 
+  function availableMemory() {
+    wordCount.writeUInt32LE(HOST_VM_INFO64_REV1_COUNT);
+    if (!pageSize || hostStatistics(machHost, HOST_VM_INFO64, memoryStats, wordCount) !== 0) return null;
+    // vm_statistics64 reports free, purgeable and file-backed pages at these offsets.
+    const reclaimable = memoryStats.readUInt32LE(0) + memoryStats.readUInt32LE(88) + memoryStats.readUInt32LE(136);
+    return reclaimable * pageSize;
+  }
+
   function startInput(onBeat, requestPermission) {
     const preflight = graphics.func('bool CGPreflightListenEventAccess()');
     const request = graphics.func('bool CGRequestListenEventAccess()');
     if (!preflight() && !(requestPermission && request())) {
-      throw new Error('Allow DeskCat in macOS Input Monitoring to enable input rhythm.');
+      const error = new Error('Input Monitoring permission is required.');
+      error.code = 'INPUT_MONITORING_REQUIRED';
+      throw error;
     }
     const counter = graphics.func('uint32_t CGEventSourceCounterForEventType(int32_t source, uint32_t type)');
     const counts = () => DOWN_EVENTS.map((type) => counter(COMBINED_SESSION, type));
@@ -111,9 +174,10 @@ function createMacAdapter() {
   }
 
   function dispose() {
+    deallocatePort(machTask, machHost);
     for (const key of Object.values(keys)) if (key) release(key);
   }
-  return { frontWindow, battery, startInput, dispose };
+  return { frontWindow, battery, availableMemory, startInput, dispose };
 }
 
 module.exports = { createMacAdapter };

@@ -6,6 +6,7 @@ function createInputHandler(canvas, getCatRect, emit, reportHover) {
   let hovering = false;
 
   const point = (e) => ({ x: e.clientX, y: e.clientY });
+  const isPrimaryClick = (e) => e.button === 0 && !(e.ctrlKey && process.platform === 'darwin');
   const inCat = ({ x, y }) => {
     const r = getCatRect();
     return x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
@@ -50,7 +51,7 @@ function createInputHandler(canvas, getCatRect, emit, reportHover) {
   });
 
   canvas.addEventListener('mousedown', (e) => {
-    if (e.button !== 0) return;
+    if (!isPrimaryClick(e)) return;
     pointer = point(e);
     if (!inCat(pointer)) return;
     dragStart = pointer;
@@ -67,7 +68,7 @@ function createInputHandler(canvas, getCatRect, emit, reportHover) {
 
   canvas.addEventListener('dblclick', (e) => {
     const at = point(e);
-    if (e.button === 0 && inCat(at)) emit({ type: 'play', ...at });
+    if (isPrimaryClick(e) && inCat(at)) emit({ type: 'play', ...at });
   });
 
   canvas.addEventListener('contextmenu', (e) => {

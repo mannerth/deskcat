@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
   <meta charset="utf-8" />
   <style>
@@ -56,45 +56,45 @@
 </head>
 <body>
   <canvas id="stage"></canvas>
-  <aside id="status-bubble" aria-label="Cat status" hidden>
+  <aside id="status-bubble" hidden>
     <div id="status-cat-name" hidden></div>
     <strong></strong>
     <p id="status-extra-note" hidden></p>
     <div class="status-row" data-mood="hunger">
-      <span id="status-hunger">Hunger</span>
+      <span id="status-hunger"></span>
       <progress aria-labelledby="status-hunger" max="100" value="0"></progress>
       <span></span>
     </div>
     <div class="status-row" data-mood="energy">
-      <span id="status-energy">Energy</span>
+      <span id="status-energy"></span>
       <progress aria-labelledby="status-energy" max="100" value="0"></progress>
       <span></span>
     </div>
     <div class="status-row" data-mood="happiness">
-      <span id="status-happiness">Happiness</span>
+      <span id="status-happiness"></span>
       <progress aria-labelledby="status-happiness" max="100" value="0"></progress>
       <span></span>
     </div>
-    <section id="status-system" aria-label="System status" hidden>
+    <section id="status-system" hidden>
       <div class="status-row" data-system="cpu">
-        <span id="status-cpu">CPU</span>
+        <span id="status-cpu"></span>
         <progress aria-labelledby="status-cpu" max="100" value="0"></progress>
         <span></span>
       </div>
       <div class="status-row" data-system="memory">
-        <span id="status-memory">Memory</span>
+        <span id="status-memory"></span>
         <progress aria-labelledby="status-memory" max="100" value="0"></progress>
         <span></span>
       </div>
       <div class="status-row" data-system="battery">
-        <span id="status-battery">Battery</span>
+        <span id="status-battery"></span>
         <progress aria-labelledby="status-battery" max="100" value="0"></progress>
         <span></span>
       </div>
     </section>
     <div id="status-timer" hidden></div>
   </aside>
-  <div id="debug">cat booting…</div>
+  <div id="debug"></div>
   <script src="./loop.js"></script>
 </body>
 </html>

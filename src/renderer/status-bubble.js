@@ -1,14 +1,14 @@
 const VISIBLE_MS = 8000;
 const GAP = 8;
 
-function timerLabel(timer, now) {
+function timerLabel(timer, now, labels) {
   if (!timer) return '';
   const { phase, deadline, remainingMs } = timer;
   const seconds = Math.max(0, Math.ceil((deadline === null ? remainingMs : deadline - now) / 1000));
   const minutes = Math.floor(seconds / 60);
   const remainder = String(seconds % 60).padStart(2, '0');
-  const name = phase === 'focus' ? 'Focus' : 'Break';
-  return name + (deadline === null ? ' paused' : '') + ' · ' + minutes + ':' + remainder;
+  const name = labels.timerPhases[phase];
+  return name + (deadline === null ? labels.timerPaused : '') + ' · ' + minutes + ':' + remainder;
 }
 
 function optionalText(element, text) {
@@ -16,12 +16,12 @@ function optionalText(element, text) {
   if (element.hidden !== !text) element.hidden = !text;
 }
 
-function meters(element, attribute) {
-  return [...element.querySelectorAll('[data-' + attribute + ']')].map((row) => ({
-    key: row.dataset[attribute],
-    bar: row.querySelector('progress'),
-    number: row.querySelector('span:last-child'),
-  }));
+function meters(element, attribute, labels) {
+  return [...element.querySelectorAll('[data-' + attribute + ']')].map((row) => {
+    const key = row.dataset[attribute];
+    row.querySelector('span').textContent = labels[key];
+    return { key, bar: row.querySelector('progress'), number: row.querySelector('span:last-child') };
+  });
 }
 
 function updateMeter({ bar, number }, value, suffix = '') {
@@ -32,14 +32,16 @@ function updateMeter({ bar, number }, value, suffix = '') {
   if (number.textContent !== text) number.textContent = text;
 }
 
-function createStatusBubble(element, bounds) {
+function createStatusBubble(element, bounds, labels) {
   const heading = element.querySelector('strong');
   const nameLabel = element.querySelector('#status-cat-name');
   const extraNote = element.querySelector('#status-extra-note');
   const timer = element.querySelector('#status-timer');
-  const moodRows = meters(element, 'mood');
+  const moodRows = meters(element, 'mood', labels.meters);
   const systemPanel = element.querySelector('#status-system');
-  const systemRows = meters(systemPanel, 'system');
+  const systemRows = meters(systemPanel, 'system', labels.meters);
+  element.setAttribute('aria-label', labels.title);
+  systemPanel.setAttribute('aria-label', labels.system);
   let visibleUntil = 0;
   let messages = [];
 
@@ -58,11 +60,11 @@ function createStatusBubble(element, bounds) {
     }
 
     const feeling = mood.dominantMood(clock);
-    const title = messages[0] || feeling[0].toUpperCase() + feeling.slice(1);
+    const title = messages[0] || labels.moods[feeling];
     if (heading.textContent !== title) heading.textContent = title;
     optionalText(nameLabel, name);
     optionalText(extraNote, messages.slice(1).join('\n'));
-    optionalText(timer, timerLabel(pomodoro, clock.getTime()));
+    optionalText(timer, timerLabel(pomodoro, clock.getTime(), labels));
     for (const row of moodRows) updateMeter(row, mood[row.key]);
     if (systemPanel.hidden !== !system) systemPanel.hidden = !system;
     if (system) {

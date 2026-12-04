@@ -16,7 +16,8 @@ function isSpriteSheet(bytes) {
   return !nativeImage.createFromBuffer(bytes).isEmpty();
 }
 
-function createAppearance(win, store, onChange) {
+function createAppearance(win, store, onChange, labels) {
+  const isMac = process.platform === 'darwin';
   const folder = path.join(app.getPath('userData'), 'skins');
   const fileFor = (id) => path.join(folder, id + '.png');
   const saved = store.get('appearance', {}) ?? {};
@@ -24,7 +25,7 @@ function createAppearance(win, store, onChange) {
     entry && /^[a-f0-9]{64}$/.test(entry.id) && typeof entry.label === 'string' && fs.existsSync(fileFor(entry.id))
   )) : [];
 
-  const builtIn = Object.entries(COATS).map(([id, { label }]) => ({ id, label }));
+  const builtIn = Object.keys(COATS).map((id) => ({ id, label: labels.coats[id] }));
   const hasSkin = (id) => Object.hasOwn(COATS, id) || imported.some((entry) => entry.id === id);
   let settings = {
     name: typeof saved.name === 'string' ? saved.name.trim().slice(0, MAX_CAT_NAME_LENGTH) : '',
@@ -49,21 +50,31 @@ function createAppearance(win, store, onChange) {
     }
   }
 
+  function showImportError(detail) {
+    if (win.isDestroyed()) return;
+    const options = { type: 'error', message: labels.importError, detail, buttons: [labels.ok] };
+    return isMac ? dialog.showMessageBox(options) : dialog.showMessageBox(win, options);
+  }
+
   async function importSheet() {
     if (importing) return;
     importing = true;
     try {
-      const selected = await dialog.showOpenDialog(win, {
-        title: 'Import cat sprite sheet',
-        filters: [{ name: 'PNG images', extensions: ['png'] }],
+      const options = {
+        title: labels.importTitle,
+        buttonLabel: labels.importButton,
+        filters: [{ name: labels.pngImages, extensions: ['png'] }],
         properties: ['openFile'],
-      });
+      };
+      if (isMac) app.focus({ steal: true });
+      const selected = await (isMac ? dialog.showOpenDialog(options) : dialog.showOpenDialog(win, options));
       if (selected.canceled || win.isDestroyed()) return;
 
       const source = selected.filePaths[0];
       const bytes = await fs.promises.readFile(source);
       if (!isSpriteSheet(bytes)) {
-        throw new Error('Choose a 384 × 288 PNG with 12 columns and 9 rows of 32 × 32 frames.');
+        await showImportError(labels.invalidSheet);
+        return;
       }
       const id = createHash('sha256').update(bytes).digest('hex');
       const known = imported.find((entry) => entry.id === id);
@@ -78,9 +89,8 @@ function createAppearance(win, store, onChange) {
       const entry = { id, label };
       save({ skin: id }, [...imported, entry]);
     } catch (error) {
-      if (!win.isDestroyed()) {
-        await dialog.showMessageBox(win, { type: 'error', message: 'Could not import the sprite sheet', detail: error.message });
-      }
+      console.error('Could not import the DeskCat sprite sheet', error);
+      await showImportError(labels.importFailed);
     } finally {
       importing = false;
     }

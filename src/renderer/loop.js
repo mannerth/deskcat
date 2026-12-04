@@ -9,6 +9,7 @@ const { createStatusBubble } = require('./status-bubble.js');
 const { createSpriteSheets } = require('./sprite-sheets.js');
 const { SPRITES, CLIPS } = require('./sprite-config.js');
 const { makeBrowserAudio } = require('./browser-audio.js');
+const { getStrings } = require('../i18n.js');
 const { ipcRenderer } = require('electron');
 
 const DECISION_SECONDS = 2.5;
@@ -18,12 +19,8 @@ const REMINDER_RUN_SPEED = 360;
 const RHYTHM_REACTION_MS = 380;
 const YAWN_DURATION_MS = 1100;
 const SWEAT_INTERVAL_MS = 2200;
-const REMINDER_MESSAGES = {
-  'focus-done': 'Time for a break.',
-  'break-done': 'Break over. Ready to focus?',
-  stand: 'Stand up and stretch.',
-  water: 'Time for a glass of water.',
-};
+const strings = getStrings(new URLSearchParams(location.search).get('locale'));
+document.documentElement.lang = strings.locale;
 
 const canvas = document.getElementById('stage');
 const ctx = canvas.getContext('2d');
@@ -36,7 +33,7 @@ const player = new AnimationPlayer(CLIPS);
 const mover = new Mover({ x: bounds.w / 2, y: bounds.h - 80, speed: 70, bounds, footprint });
 const audio = new AudioManager({ player: makeBrowserAudio(0.7), cooldownMs: 5000 });
 const perch = new WindowPerch();
-const status = createStatusBubble(document.getElementById('status-bubble'), bounds);
+const status = createStatusBubble(document.getElementById('status-bubble'), bounds, strings.status);
 
 function resize() {
   bounds.w = window.innerWidth;
@@ -87,7 +84,7 @@ ipcRenderer.on('cat:chase', (_event, state) => { chase = state; });
 ipcRenderer.on('cat:appearance', (_event, state) => applyAppearance(state));
 ipcRenderer.on('cat:pomodoro', (_event, state) => { pomodoro = state; });
 ipcRenderer.on('cat:reminder', (_event, kinds) => {
-  for (const kind of kinds) pendingReminders.add(REMINDER_MESSAGES[kind]);
+  for (const kind of kinds) pendingReminders.add(strings.reminders.messages[kind]);
 });
 
 ipcRenderer.on('cat:perch', (_event, target) => { surface = target; });
@@ -104,9 +101,12 @@ ipcRenderer.on('cat:system-status', (_event, data) => {
 });
 ipcRenderer.on('cat:system-reaction', (_event, reaction) => {
   if (reaction === 'yawn') yawnPending = true;
-  if (reaction === 'night') status.show('It’s late. Time to get some sleep.');
+  if (reaction === 'night') status.show(strings.status.bedtime);
 });
-ipcRenderer.on('cat:desktop-notice', (_event, message) => status.show(message));
+ipcRenderer.on('cat:desktop-notice', (_event, key) => {
+  const message = strings.desktop[key];
+  if (message) status.show(message);
+});
 
 function applyAppearance(next) {
   appearance = next;
@@ -266,7 +266,7 @@ function updateMovement(dt, clock, now) {
   if (yawnPending) {
     yawnPending = false;
     yawnUntil = now + YAWN_DURATION_MS;
-    status.show('Battery is low.');
+    status.show(strings.status.lowBattery);
     useState(STATES.YAWN, true);
   }
   if (now < yawnUntil) {
@@ -414,7 +414,7 @@ async function start() {
       surface = state.desktop.surface;
       systemStatus = state.desktop.system;
       if (awayMs >= WELCOME_BACK_MS) {
-        status.show(mood.hunger >= 80 ? "I'm hungry!" : 'I missed you!');
+        status.show(mood.hunger >= 80 ? strings.status.welcomeHungry : strings.status.welcomeBack);
       }
     }
   } catch (error) {

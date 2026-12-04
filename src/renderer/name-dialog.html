@@ -17,26 +17,37 @@
 </head>
 <body>
   <form>
-    <label for="name">Name</label>
+    <label for="name" id="name-label">Name</label>
     <input id="name" name="name" placeholder="DeskCat" autocomplete="off" autofocus />
     <footer>
       <button id="cancel" type="button">Cancel</button>
-      <button type="submit">Save</button>
+      <button id="save" type="submit">Save</button>
     </footer>
   </form>
   <script>
     const parameters = new URLSearchParams(location.search);
     const nameInput = document.getElementById('name');
+    const nameLabel = document.getElementById('name-label');
+    const cancelButton = document.getElementById('cancel');
+    const saveButton = document.getElementById('save');
+    document.documentElement.lang = parameters.get('locale') || 'en';
+    document.title = parameters.get('title') ?? document.title;
+    nameLabel.textContent = parameters.get('nameLabel') ?? nameLabel.textContent;
+    cancelButton.textContent = parameters.get('cancel') ?? cancelButton.textContent;
+    saveButton.textContent = parameters.get('save') ?? saveButton.textContent;
     nameInput.maxLength = Number(parameters.get('maxLength')) || 24;
     nameInput.value = parameters.get('name') || '';
     nameInput.select();
+    let composing = false;
+    nameInput.addEventListener('compositionstart', () => { composing = true; });
+    nameInput.addEventListener('compositionend', () => { composing = false; });
     document.querySelector('form').addEventListener('submit', (event) => {
       event.preventDefault();
-      window.catName.save(nameInput.value);
+      if (!composing) window.catName.save(nameInput.value);
     });
-    document.getElementById('cancel').addEventListener('click', () => window.close());
+    cancelButton.addEventListener('click', () => window.close());
     document.addEventListener('keydown', (event) => {
-      if (event.key === 'Escape') window.close();
+      if (event.key === 'Escape' && !composing && !event.isComposing) window.close();
     });
   </script>
 </body>

@@ -1,5 +1,6 @@
 const os = require('node:os');
 const { screen, powerMonitor } = require('electron');
+const { watchDesktopSession } = require('./desktop-session');
 const { DESK_IDLE_SECONDS } = require('./reminder-timers');
 const { cpuTotals, cpuUsage, memoryUsage, SystemReactions } = require('./system-stats');
 
@@ -29,7 +30,6 @@ function createDesktopFeatures(win, store, onChange) {
   let stopInput = null;
   let pendingBeats = 0;
   let previousCpu = null;
-  let suspended = false;
 
   function send(channel, data) {
     if (!win.isDestroyed()) win.webContents.send(channel, data);
@@ -56,13 +56,14 @@ function createDesktopFeatures(win, store, onChange) {
   }
 
   function pollWindow() {
-    const front = suspended ? null : adapter()?.frontWindow();
+    const front = isAvailable() ? adapter()?.frontWindow() : null;
     publishSurface(windowSurface(front, win.getContentBounds()));
   }
 
   function startPerch() {
+    if (perchTimer !== null) return true;
     if (!adapter()) {
-      send('cat:desktop-notice', 'Window perching is unavailable on this desktop.');
+      send('cat:desktop-notice', 'perchUnavailable');
       return false;
     }
     pollWindow();
@@ -81,41 +82,58 @@ function createDesktopFeatures(win, store, onChange) {
     if (inputTimer !== null) return;
     inputTimer = setTimeout(() => {
       inputTimer = null;
-      send('cat:input-beat', pendingBeats);
+      if (isAvailable()) send('cat:input-beat', pendingBeats);
       pendingBeats = 0;
     }, INPUT_BATCH_MS);
   }
 
   function startRhythm(requestPermission) {
+    if (stopInput !== null) return true;
+    const native = adapter();
+    if (!native) {
+      send('cat:desktop-notice', 'rhythmUnavailable');
+      return false;
+    }
     try {
-      const native = adapter();
-      if (!native) throw new Error('Input rhythm is unavailable on this desktop.');
       stopInput = native.startInput(queueBeat, requestPermission);
       return true;
     } catch (error) {
-      send('cat:desktop-notice', error.message);
+      if (error.code === 'INPUT_MONITORING_REQUIRED') {
+        send('cat:desktop-notice', 'inputMonitoring');
+      } else {
+        console.error('Could not enable DeskCat input rhythm', error);
+        send('cat:desktop-notice', 'rhythmFailed');
+      }
       return false;
     }
   }
 
-  function stopRhythm() {
-    stopInput?.();
-    stopInput = null;
+  function clearBeats() {
     clearTimeout(inputTimer);
     inputTimer = null;
     pendingBeats = 0;
     send('cat:input-beat', 0);
   }
 
+  function stopRhythm() {
+    stopInput?.();
+    stopInput = null;
+    clearBeats();
+  }
+
   function sampleSystem() {
-    if (suspended) return;
+    if (!isAvailable()) {
+      previousCpu = null;
+      reactions.resetActivity();
+      return;
+    }
     const sample = cpuTotals(os.cpus());
     const cpu = cpuUsage(previousCpu, sample);
     previousCpu = sample;
-    const memory = memoryUsage(os.totalmem(), os.freemem());
-    const battery = adapter()?.battery() ?? null;
-    const present = powerMonitor.getSystemIdleState(DESK_IDLE_SECONDS) !== 'locked'
-      && powerMonitor.getSystemIdleTime() < DESK_IDLE_SECONDS;
+    const native = adapter();
+    const memory = memoryUsage(os.totalmem(), native?.availableMemory?.() ?? os.freemem());
+    const battery = native?.battery() ?? null;
+    const present = powerMonitor.getSystemIdleTime() < DESK_IDLE_SECONDS;
     const { sweat, yawn, night } = reactions.sample({ cpu, memory, battery }, new Date(), present);
     system = { cpu, memory, battery, sweat };
     send('cat:system-status', system);
@@ -127,6 +145,7 @@ function createDesktopFeatures(win, store, onChange) {
   }
 
   function startSystem() {
+    if (systemTimer !== null) return true;
     previousCpu = null;
     sampleSystem();
     systemTimer = setInterval(sampleSystem, SYSTEM_SAMPLE_MS);
@@ -173,26 +192,22 @@ function createDesktopFeatures(win, store, onChange) {
     if (enabled && name === 'system') send('cat:action', 'status');
   }
 
-  function suspend() {
-    suspended = true;
-    previousCpu = null;
-    reactions.resetActivity();
-    publishSurface(null);
-  }
+  const isAvailable = watchDesktopSession(win, {
+    pause() {
+      previousCpu = null;
+      reactions.resetActivity();
+      publishSurface(null);
+      if (settings.rhythm) clearBeats();
+    },
+    resume() {
+      if (settings.perch) pollWindow();
+      if (settings.system) sampleSystem();
+    },
+  });
 
-  function resume() {
-    suspended = false;
-    if (settings.perch) pollWindow();
-    if (settings.system) sampleSystem();
-  }
-
-  powerMonitor.on('suspend', suspend);
-  powerMonitor.on('resume', resume);
   win.once('closed', () => {
     for (const control of Object.values(controls)) control.stop();
     platform?.dispose?.();
-    powerMonitor.removeListener('suspend', suspend);
-    powerMonitor.removeListener('resume', resume);
   });
 
   return { start, setEnabled, getState: () => settings, getSnapshot: () => ({ surface, system }) };

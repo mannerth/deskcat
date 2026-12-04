@@ -77,6 +77,21 @@ describe('createInputHandler', () => {
     expect(emitted).toHaveLength(1);
   });
 
+  test('macOS Control-click opens the cat menu', () => {
+    const platform = Object.getOwnPropertyDescriptor(process, 'platform');
+    Object.defineProperty(process, 'platform', { value: 'darwin' });
+    try {
+      const controlClick = { ...at(120, 120), ctrlKey: true };
+      canvas.fire('mousedown', controlClick);
+      canvas.fire('contextmenu', controlClick);
+      global.window.fire('mouseup', controlClick);
+      expect(controlClick.preventDefault).toHaveBeenCalledTimes(1);
+      expect(emitted).toEqual([{ type: 'context-menu' }]);
+    } finally {
+      Object.defineProperty(process, 'platform', platform);
+    }
+  });
+
   test('double-click on the cat emits play', () => {
     canvas.fire('dblclick', at(120, 120));
     expect(emitted.map((e) => e.type)).toEqual(['play']);
