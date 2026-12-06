@@ -4,6 +4,12 @@ DeskCat 是一只 Windows / macOS 桌面猫。本项目参加「协同码力实�
 
 [参赛仓库](https://github.com/mannerth/deskcat) · [开发文档](开发文档.md) · [功能验收步骤](开发文档.md#参赛验收)
 
+## 桌宠演示视频
+
+完整演示约 5 分 15 秒，包含喂食、重启后恢复状态、静默休眠与番茄钟操作。
+
+https://github.com/user-attachments/assets/e3252856-1f7a-4146-a302-d08514ce8d39
+
 ## 上游来源与增量贡献
 
 上游是 Ashok Kumar 的 [coglabss/deskcat](https://github.com/coglabss/deskcat)，源码采用 MIT 许可证。本项目以 [`b571847`（2026-06-14）](https://github.com/coglabss/deskcat/tree/b5718472223bdb23d01abf92dae7bbd8d7de39b1) 为对照基线。上游已具备漫游、抚摸、逗玩、拖拽、初始心情模型、音效和托盘菜单。[上游 README](https://github.com/coglabss/deskcat/blob/b5718472223bdb23d01abf92dae7bbd8d7de39b1/README.md) · [上游演示视频](https://github.com/coglabss/deskcat/blob/b5718472223bdb23d01abf92dae7bbd8d7de39b1/docs/demo.mp4)
