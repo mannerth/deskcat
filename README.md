@@ -8,7 +8,10 @@ DeskCat 是一只 Windows / macOS 桌面猫。本项目参加「协同码力实�
 
 完整演示约 5 分 15 秒，包含喂食、重启后恢复状态、静默休眠与番茄钟操作。
 
-https://github.com/user-attachments/assets/e3252856-1f7a-4146-a302-d08514ce8d39
+
+
+https://github.com/user-attachments/assets/126cdf32-16c0-44f6-a961-c8608f6fa014
+
 
 ## 上游来源与增量贡献
 
