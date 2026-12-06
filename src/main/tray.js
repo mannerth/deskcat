@@ -1,79 +1,44 @@
 const { Tray, Menu, app } = require('electron');
-const path = require('path');
-const { CAT_SIZES } = require('./appearance');
+const path = require('node:path');
 const { DURATIONS } = require('./reminder-timers');
+const { formatPomodoro } = require('../pomodoro-label');
 
-const DESKTOP_FEATURES = ['perch', 'rhythm', 'system'];
-
-function createCatMenus(win, { getState, setState, chase, appearance, openNameDialog, reminders, desktop }, strings) {
-  const { tray: labels, appearance: appearanceLabels, reminders: reminderLabels, desktop: desktopLabels } = strings;
+function createCatMenus(win, { getState, setState, appearance, reminders, desktop, openSettings }, strings) {
+  const { tray: labels, reminders: reminderLabels } = strings;
   const isMac = process.platform === 'darwin';
+  const hasNativePopup = isMac || process.platform === 'win32';
   const icon = isMac ? 'tray-iconTemplate.png' : 'tray-icon.png';
   const tray = new Tray(path.join(__dirname, '../../assets', icon));
+  let lastTrayMenu;
 
   const action = (type) => () => win.webContents.send('cat:action', type);
 
-  function appearanceMenu() {
-    const { skin, size } = appearance.getState();
-    return {
-      label: appearanceLabels.title,
-      submenu: [
-        {
-          label: appearanceLabels.coat,
-          submenu: [
-            ...appearance.getSkins().map(({ id, label }) => ({
-              label: label.replaceAll('&', '&&'),
-              type: 'radio',
-              checked: id === skin,
-              click: () => appearance.setSkin(id),
-            })),
-            { type: 'separator' },
-            { label: appearanceLabels.importSheet, click: appearance.importSheet },
-          ],
-        },
-        {
-          label: appearanceLabels.size,
-          submenu: CAT_SIZES.map((value) => ({
-            label: appearanceLabels.sizeLabel(value),
-            type: 'radio',
-            checked: value === size,
-            click: () => appearance.setSize(value),
-          })),
-        },
-        { label: appearanceLabels.setName, click: openNameDialog },
-      ],
-    };
+  function catItems() {
+    return [
+      { label: labels.feed, click: action('feed') },
+      { label: labels.play, click: action('play') },
+      { label: labels.sleep, click: action('sleep') },
+      { label: labels.status, click: action('status') },
+    ];
   }
 
-  function remindersMenu() {
-    const { stand, water, pomodoro } = reminders.getState();
-    const pomodoroItems = pomodoro ? [
-      { label: reminderLabels.viewTimer, click: action('status') },
-      { label: pomodoro.deadline === null ? reminderLabels.resume : reminderLabels.pause, click: reminders.togglePause },
-      { label: reminderLabels.cancelTimer, click: reminders.cancelPomodoro },
-    ] : [
-      { label: reminderLabels.startFocus(DURATIONS.focus / 60_000), click: () => {
-        reminders.startPomodoro();
-        action('status')();
-      } },
-    ];
+  function pomodoroItem(timer) {
+    if (!timer) {
+      return {
+        label: `${reminderLabels.pomodoro} · ${reminderLabels.startFocus(DURATIONS.focus / 60_000)}`,
+        click: () => {
+          reminders.startPomodoro();
+          action('status')();
+        },
+      };
+    }
+    const paused = timer.deadline === null;
     return {
-      label: reminderLabels.title,
+      label: `${reminderLabels.pomodoro} · ${formatPomodoro(timer, Date.now(), strings.status)}`,
       submenu: [
-        { label: reminderLabels.pomodoro, submenu: pomodoroItems },
-        { type: 'separator' },
-        {
-          label: reminderLabels.standAfter(DURATIONS.stand / 60_000),
-          type: 'checkbox',
-          checked: stand,
-          click: (item) => reminders.setEnabled('stand', item.checked),
-        },
-        {
-          label: reminderLabels.waterEvery(DURATIONS.water / 60_000),
-          type: 'checkbox',
-          checked: water,
-          click: (item) => reminders.setEnabled('water', item.checked),
-        },
+        { label: reminderLabels.viewTimer, click: action('status') },
+        { label: paused ? reminderLabels.resume : reminderLabels.pause, click: () => reminders.setPomodoroPaused(!paused) },
+        { label: reminderLabels.cancelTimer, click: reminders.cancelPomodoro },
       ],
     };
   }
@@ -81,83 +46,74 @@ function createCatMenus(win, { getState, setState, chase, appearance, openNameDi
   function desktopMenu() {
     const enabled = desktop.getState();
     return {
-      label: desktopLabels.title,
-      submenu: DESKTOP_FEATURES.map((feature) => ({
-        label: desktopLabels[feature],
+      label: labels.desktopFeatures,
+      submenu: ['rhythm', 'perch', 'idleSleep'].map((key) => ({
+        label: strings.desktop[key],
         type: 'checkbox',
-        checked: enabled[feature],
-        click: (item) => desktop.setEnabled(feature, item.checked),
+        checked: enabled[key],
+        click: ({ checked }) => {
+          const error = desktop.setEnabled(key, checked);
+          if (error) win.webContents.send('cat:desktop-notice', error);
+        },
       })),
     };
   }
 
-  function catItems() {
-    const mode = chase.getState().mode;
-    return [
-      { label: labels.feed, click: action('feed') },
-      { label: labels.sleep, click: action('sleep') },
-      { label: labels.play, click: action('play') },
-      { label: labels.status, click: action('status') },
-      {
-        label: labels.chase,
-        submenu: Object.entries(labels.chaseModes).map(([value, label]) => ({
-          label,
-          type: 'radio',
-          checked: mode === value,
-          click: () => {
-            chase.setMode(value);
-            rebuildTray();
-          },
-        })),
-      },
-      appearanceMenu(),
-      remindersMenu(),
-      desktopMenu(),
-    ];
-  }
-
-  function rebuildTray() {
-    const { muted, autostart } = getState();
-    const { name } = appearance.getState();
-    tray.setToolTip(name ? `${name} · ${labels.tooltip}` : labels.tooltip);
-    const loginItem = isMac && !app.isPackaged ? [] : [{
-      id: 'start-at-login',
+  function buildTrayMenu() {
+    const { muted, statusPinned, autostart } = getState();
+    const { pomodoro } = reminders.getState();
+    const loginItem = !isMac || app.isPackaged ? [{
       label: labels.startAtLogin,
       type: 'checkbox',
       checked: autostart,
-      click: (item) => {
-        setState({ autostart: item.checked });
-        if (isMac) rebuildTray();
-      },
-    }];
-    const menu = Menu.buildFromTemplate([
+      click: ({ checked }) => setState({ autostart: checked }),
+    }] : [];
+    return Menu.buildFromTemplate([
       ...catItems(),
+      { label: labels.pinStatus, type: 'checkbox', checked: statusPinned,
+        click: ({ checked }) => setState({ statusPinned: checked }) },
       { type: 'separator' },
-      {
-        label: muted ? labels.unmute : labels.mute,
-        click: () => {
-          const next = !getState().muted;
-          setState({ muted: next });
-          win.webContents.send('cat:mute', next);
-          rebuildTray();
-        },
-      },
+      pomodoroItem(pomodoro),
+      desktopMenu(),
+      { type: 'separator' },
+      { label: muted ? labels.unmute : labels.mute, click: () => setState({ muted: !getState().muted }) },
       ...loginItem,
+      { label: strings.settings.open, click: openSettings },
       { type: 'separator' },
       { label: labels.quit, click: () => app.quit() },
     ]);
-    if (isMac && app.isPackaged) {
-      menu.on('menu-will-show', () => { menu.getMenuItemById('start-at-login').checked = getState().autostart; });
-    }
-    tray.setContextMenu(menu);
   }
 
-  rebuildTray();
+  function showTrayMenu() {
+    // macOS opens the native menu asynchronously, so keep the menu alive.
+    const menu = buildTrayMenu();
+    lastTrayMenu = menu;
+    menu.once('menu-will-close', () => {
+      if (lastTrayMenu === menu) lastTrayMenu = null;
+    });
+    tray.popUpContextMenu(menu);
+  }
+
+  function refresh() {
+    const { name } = appearance.getState();
+    tray.setToolTip(name ? `${name} · ${labels.tooltip}` : labels.tooltip);
+    if (!hasNativePopup) tray.setContextMenu(buildTrayMenu());
+  }
+
+  if (hasNativePopup) {
+    tray.on('click', showTrayMenu);
+    tray.on('right-click', showTrayMenu);
+  }
+  refresh();
 
   return {
     tray,
-    refresh: rebuildTray,
-    openContextMenu: () => Menu.buildFromTemplate(catItems()).popup({ window: win }),
+    refresh,
+    openContextMenu: () => Menu.buildFromTemplate([
+      ...catItems(),
+      { type: 'separator' },
+      { label: strings.settings.open, click: openSettings },
+    ]).popup({ window: win }),
   };
 }
 

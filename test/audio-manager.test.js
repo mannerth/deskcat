@@ -52,3 +52,20 @@ test('a reminder can bypass the ambient cooldown while still respecting mute', (
   a.cue('meow', { priority: true });
   expect(f.played).toEqual(['meow', 'meow']);
 });
+
+test('quiet sleep stops audio, suppresses priority cues, and preserves manual mute', () => {
+  const f = Object.assign(fake(), { stopAll: jest.fn() });
+  const a = new AudioManager({ player: f, now: () => 0 });
+  a.cue('meow');
+  a.setQuiet(true);
+  a.cue('snore', { priority: true });
+  expect(f.stopAll).toHaveBeenCalledTimes(1);
+  expect(f.played).toEqual(['meow']);
+  a.setMuted(true);
+  a.setQuiet(false);
+  a.cue('purr');
+  expect(f.played).toEqual(['meow']);
+  a.setMuted(false);
+  a.cue('purr');
+  expect(f.played).toEqual(['meow', 'purr']);
+});

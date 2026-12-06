@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'" />
+  <title>DeskCat</title>
+  <style>
+    :root { color-scheme: dark; accent-color: #e8b7eb; }
+    body { margin: 0; background: #211c29; color: #f6f0fc; font: 14px/1.45 system-ui, sans-serif; }
+    main { max-width: 620px; margin: auto; padding: 20px 24px 24px; }
+    h1 { margin: 0 0 14px; font-size: 24px; font-weight: 700; }
+    h2 { margin: 0 0 9px; color: #edcfef; font-size: 15px; font-weight: 650; }
+    section { padding: 12px 15px; margin-bottom: 10px; border: 1px solid #494053; border-radius: 12px; background: #2c2636; }
+    .setting { display: grid; grid-template-columns: minmax(84px, 1fr) minmax(0, 3fr); gap: 7px 12px; align-items: center; }
+    .setting + .setting { margin-top: 8px; }
+    input, select, button { box-sizing: border-box; color: inherit; font: inherit; }
+    input[type="text"], select, button { min-height: 32px; border: 1px solid #766385; border-radius: 7px; padding: 5px 8px; background: #201b28; }
+    select, input[type="text"] { width: 100%; min-width: 0; }
+    button { cursor: pointer; background: #473951; }
+    button:not(:disabled):hover { background: #594466; }
+    button:disabled { cursor: default; opacity: .6; }
+    .primary { background: #e8b7eb; border-color: #e8b7eb; color: #211c29; font-weight: 650; }
+    .primary:not(:disabled):hover { background: #f2d1f4; }
+    input[type="checkbox"] { flex: none; width: 16px; height: 16px; margin: 0; }
+    input[type="range"] { width: 100%; min-width: 0; margin: 0; }
+    :focus-visible { outline: 2px solid #e8b7eb; outline-offset: 2px; }
+    .row { display: flex; align-items: center; gap: 8px; }
+    .row button { flex: none; }
+    .sound output { min-width: 4ch; text-align: right; }
+    .sound .toggle { white-space: nowrap; }
+    output, #timer-value { color: #edcfef; font-variant-numeric: tabular-nums; }
+    .toggle { display: flex; align-items: center; gap: 8px; min-height: 30px; cursor: pointer; }
+    .toggle-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 185px), 1fr)); gap: 0 14px; }
+    .desktop-options { margin-top: 8px; }
+    .field-status { grid-column: 2; margin: 0; color: #bddecd; }
+    .field-error { margin: 0; color: #ffcedb; }
+    .timer-actions { flex-wrap: wrap; }
+    #timer-value { margin: 0 0 6px; font-weight: 650; }
+    [hidden] { display: none !important; }
+    #error { margin: 0 0 10px; padding: 9px 12px; border: 1px solid #895f71; border-radius: 8px; background: #3b2637; }
+    @media (max-width: 460px) {
+      main { padding-inline: 16px; }
+      .coat { flex-wrap: wrap; }
+    }
+  </style>
+</head>
+<body>
+  <main hidden>
+    <h1 data-label="title"></h1>
+    <p id="error" class="field-error" role="status" hidden></p>
+    <section aria-labelledby="cat-title">
+      <h2 id="cat-title" data-label="cat"></h2>
+      <form class="setting" id="name-form">
+        <label for="name" data-label="name"></label>
+        <div class="row">
+          <input id="name" type="text" placeholder="DeskCat" autocomplete="off" aria-describedby="name-feedback" />
+          <button id="save-name" type="submit" data-label="saveName" disabled></button>
+        </div>
+        <p id="name-feedback" class="field-status" role="status" hidden></p>
+      </form>
+      <div class="setting">
+        <label for="skin" data-label="skin"></label>
+        <div class="row coat">
+          <select id="skin"></select>
+          <button id="import-skin" type="button" data-label="importSkin"></button>
+        </div>
+      </div>
+      <div class="setting"><label for="size" data-label="size"></label><select id="size"></select></div>
+      <div class="setting">
+        <label for="volume" data-label="volume"></label>
+        <div class="row sound">
+          <input id="volume" type="range" min="0" max="100" aria-describedby="volume-error" />
+          <output for="volume" id="volume-value" aria-live="off"></output>
+          <label class="toggle"><input id="muted" type="checkbox" /><span data-label="muted"></span></label>
+        </div>
+        <p id="volume-error" class="field-status field-error" role="status" hidden></p>
+      </div>
+    </section>
+    <section aria-labelledby="desktop-title">
+      <h2 id="desktop-title" data-label="desktop"></h2>
+      <div class="setting"><label for="displayId" data-label="display"></label><select id="displayId"></select></div>
+      <div class="setting"><label for="chaseMode" data-label="chaseMode"></label><select id="chaseMode"></select></div>
+      <div class="toggle-grid desktop-options">
+        <label class="toggle"><input id="statusPinned" type="checkbox" /><span data-label="statusPinned"></span></label>
+        <label class="toggle" id="autostart-row"><input id="autostart" type="checkbox" /><span data-label="autostart"></span></label>
+        <div>
+          <label class="toggle"><input id="perch" type="checkbox" aria-describedby="perch-error" /><span data-label="perch"></span></label>
+          <p id="perch-error" class="field-error" role="status" hidden></p>
+        </div>
+        <div>
+          <label class="toggle"><input id="rhythm" type="checkbox" aria-describedby="rhythm-error" /><span data-label="rhythm"></span></label>
+          <p id="rhythm-error" class="field-error" role="status" hidden></p>
+        </div>
+        <label class="toggle"><input id="idleSleep" type="checkbox" /><span data-label="idleSleep"></span></label>
+        <label class="toggle"><input id="system" type="checkbox" /><span data-label="system"></span></label>
+      </div>
+    </section>
+    <section aria-labelledby="reminders-title">
+      <h2 id="reminders-title" data-label="reminders"></h2>
+      <div class="setting">
+        <span id="pomodoro-label" data-label="pomodoro"></span>
+        <div>
+          <button class="primary" id="timer-start" type="button" data-label="startFocus"></button>
+          <div id="timer-active" hidden>
+            <p id="timer-value" role="timer" aria-labelledby="pomodoro-label"></p>
+            <div class="row timer-actions">
+              <button id="timer-toggle" class="primary" type="button"></button>
+              <button id="timer-cancel" type="button" data-label="cancelTimer"></button>
+              <button id="timer-view" type="button" data-label="viewTimer"></button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="toggle-grid desktop-options">
+        <label class="toggle"><input id="stand" type="checkbox" /><span data-label="stand"></span></label>
+        <label class="toggle"><input id="water" type="checkbox" /><span data-label="water"></span></label>
+      </div>
+    </section>
+  </main>
+  <script src="../pomodoro-label.js"></script>
+  <script src="./settings.js"></script>
+</body>
+</html>

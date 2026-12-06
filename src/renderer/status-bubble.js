@@ -1,15 +1,7 @@
+const { formatPomodoro } = require('../pomodoro-label');
+
 const VISIBLE_MS = 8000;
 const GAP = 8;
-
-function timerLabel(timer, now, labels) {
-  if (!timer) return '';
-  const { phase, deadline, remainingMs } = timer;
-  const seconds = Math.max(0, Math.ceil((deadline === null ? remainingMs : deadline - now) / 1000));
-  const minutes = Math.floor(seconds / 60);
-  const remainder = String(seconds % 60).padStart(2, '0');
-  const name = labels.timerPhases[phase];
-  return name + (deadline === null ? labels.timerPaused : '') + ' · ' + minutes + ':' + remainder;
-}
 
 function optionalText(element, text) {
   if (element.textContent !== text) element.textContent = text;
@@ -42,29 +34,37 @@ function createStatusBubble(element, bounds, labels) {
   const systemRows = meters(systemPanel, 'system', labels.meters);
   element.setAttribute('aria-label', labels.title);
   systemPanel.setAttribute('aria-label', labels.system);
+  let pinned = false;
   let visibleUntil = 0;
   let messages = [];
 
+  function setPinned(enabled) {
+    pinned = enabled === true;
+    if (pinned && messages.length === 0) visibleUntil = 0;
+  }
+
   function show(note = []) {
-    messages = Array.isArray(note) ? note : [note];
-    visibleUntil = performance.now() + VISIBLE_MS;
+    const notes = Array.isArray(note) ? note : [note];
+    const now = performance.now();
+    if (notes.length === 0 && (pinned || (messages.length > 0 && now < visibleUntil))) return visibleUntil;
+    messages = notes;
+    visibleUntil = now + VISIBLE_MS;
     element.hidden = false;
     return visibleUntil;
   }
 
-  function update(now, cat, mood, clock, name, pomodoro, system) {
-    if (element.hidden) return;
-    if (now >= visibleUntil) {
-      element.hidden = true;
-      return;
-    }
+  function update(now, cat, mood, clock, name, pomodoro, system, idleSleeping) {
+    const temporary = now < visibleUntil;
+    const visible = pinned || temporary;
+    if (element.hidden === visible) element.hidden = !visible;
+    if (!temporary && messages.length > 0) messages = [];
+    if (!visible) return;
 
-    const feeling = mood.dominantMood(clock);
-    const title = messages[0] || labels.moods[feeling];
+    const title = messages[0] || (idleSleeping ? labels.sleeping : labels.moods[mood.dominantMood(clock)]);
     if (heading.textContent !== title) heading.textContent = title;
     optionalText(nameLabel, name);
     optionalText(extraNote, messages.slice(1).join('\n'));
-    optionalText(timer, timerLabel(pomodoro, clock.getTime(), labels));
+    optionalText(timer, formatPomodoro(pomodoro, clock.getTime(), labels));
     for (const row of moodRows) updateMeter(row, mood[row.key]);
     if (systemPanel.hidden !== !system) systemPanel.hidden = !system;
     if (system) {
@@ -83,7 +83,7 @@ function createStatusBubble(element, bounds, labels) {
     element.style.transform = `translate(${Math.round(left)}px, ${Math.round(top)}px)`;
   }
 
-  return { show, update };
+  return { setPinned, show, update };
 }
 
 module.exports = { createStatusBubble };

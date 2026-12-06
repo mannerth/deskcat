@@ -1,6 +1,8 @@
 const FRAMEWORKS = '/System/Library/Frameworks/';
 const COMBINED_SESSION = 0;
-const DOWN_EVENTS = [10, 1, 3, 25]; // key, left, right, and other mouse button
+const HID_SYSTEM = 1;
+const KEY_DOWN = 10;
+const MODIFIER_CHANGED = 12;
 const ON_SCREEN_WINDOWS = 0x01 | 0x10;
 const UTF8 = 0x08000100;
 const SINT32 = 3;
@@ -39,6 +41,7 @@ function createMacAdapter() {
   const ffi = require('koffi');
   const framework = (name) => ffi.load(FRAMEWORKS + name + '.framework/' + name);
   const graphics = framework('CoreGraphics');
+  const hasInputAccess = graphics.func('bool CGPreflightListenEventAccess()');
   const foundation = framework('CoreFoundation');
   const ioKit = framework('IOKit');
   framework('AppKit');
@@ -153,22 +156,31 @@ function createMacAdapter() {
     return reclaimable * pageSize;
   }
 
-  function startInput(onBeat, requestPermission) {
-    const preflight = graphics.func('bool CGPreflightListenEventAccess()');
+  function startKeyboardIdle() {
+    const elapsed = graphics.func('double CGEventSourceSecondsSinceLastEventType(int32_t source, uint32_t type)');
+    return {
+      secondsSinceKey() {
+        if (!hasInputAccess()) return Infinity;
+        return Math.min(elapsed(HID_SYSTEM, KEY_DOWN), elapsed(HID_SYSTEM, MODIFIER_CHANGED));
+      },
+    };
+  }
+
+  function startInput(onPress, requestPermission) {
     const request = graphics.func('bool CGRequestListenEventAccess()');
-    if (!preflight() && !(requestPermission && request())) {
+    if (!hasInputAccess() && !(requestPermission && request())) {
       const error = new Error('Input Monitoring permission is required.');
       error.code = 'INPUT_MONITORING_REQUIRED';
       throw error;
     }
     const counter = graphics.func('uint32_t CGEventSourceCounterForEventType(int32_t source, uint32_t type)');
-    const counts = () => DOWN_EVENTS.map((type) => counter(COMBINED_SESSION, type));
-    let previous = counts();
+    const countKeys = () => counter(COMBINED_SESSION, KEY_DOWN);
+    let previous = countKeys();
     const timer = setInterval(() => {
-      const next = counts();
-      const delta = next.reduce((total, count, i) => total + ((count - previous[i]) >>> 0), 0);
+      const next = countKeys();
+      const keys = next - previous;
       previous = next;
-      if (delta > 0 && delta <= 50) onBeat(delta);
+      if (keys > 0) onPress(keys);
     }, 40);
     return () => clearInterval(timer);
   }
@@ -177,7 +189,7 @@ function createMacAdapter() {
     deallocatePort(machTask, machHost);
     for (const key of Object.values(keys)) if (key) release(key);
   }
-  return { frontWindow, battery, availableMemory, startInput, dispose };
+  return { frontWindow, battery, availableMemory, startInput, startKeyboardIdle, dispose };
 }
 
 module.exports = { createMacAdapter };

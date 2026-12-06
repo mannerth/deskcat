@@ -6,7 +6,10 @@ const { cpuTotals, cpuUsage, memoryUsage, SystemReactions } = require('./system-
 
 const PERCH_SAMPLE_MS = 200;
 const SYSTEM_SAMPLE_MS = 4000;
+const CAT_IDLE_SECONDS = 10;
+const IDLE_SLEEP_SAMPLE_MS = 250;
 const INPUT_BATCH_MS = 40;
+const MAX_PRESSES_PER_BATCH = 12;
 
 function windowSurface(rect, area) {
   if (!rect || ![rect.x, rect.y, rect.width, rect.height].every(Number.isFinite)) return null;
@@ -19,16 +22,26 @@ function windowSurface(rect, area) {
 
 function createDesktopFeatures(win, store, onChange) {
   const saved = store.get('desktopFeatures', {}) ?? {};
-  let settings = { perch: saved.perch === true, rhythm: saved.rhythm === true, system: saved.system === true };
+  let settings = {
+    perch: saved.perch === true,
+    rhythm: saved.rhythm === true,
+    idleSleep: saved.idleSleep !== false,
+    system: saved.system === true,
+  };
   const reactions = new SystemReactions(store.get('lastNightNudge', ''));
   let platform;
   let surface = null;
   let system = null;
+  let sleepMode = null;
   let perchTimer = null;
   let systemTimer = null;
+  let idleSleepTimer = null;
+  let keyboardIdle = null;
+  let idleSleepPausedAt = null;
+  let lastInteractionAt = -Infinity;
   let inputTimer = null;
   let stopInput = null;
-  let pendingBeats = 0;
+  let pendingKeys = 0;
   let previousCpu = null;
 
   function send(channel, data) {
@@ -61,14 +74,10 @@ function createDesktopFeatures(win, store, onChange) {
   }
 
   function startPerch() {
-    if (perchTimer !== null) return true;
-    if (!adapter()) {
-      send('cat:desktop-notice', 'perchUnavailable');
-      return false;
-    }
+    if (perchTimer !== null) return;
+    if (!adapter()) return 'perchUnavailable';
     pollWindow();
     perchTimer = setInterval(pollWindow, PERCH_SAMPLE_MS);
-    return true;
   }
 
   function stopPerch() {
@@ -77,48 +86,109 @@ function createDesktopFeatures(win, store, onChange) {
     publishSurface(null);
   }
 
-  function queueBeat(count) {
-    pendingBeats = Math.min(12, pendingBeats + count);
+  function queueKeyPresses(keys) {
+    if (!isAvailable()) return;
+    pendingKeys = Math.min(MAX_PRESSES_PER_BATCH, pendingKeys + keys);
     if (inputTimer !== null) return;
     inputTimer = setTimeout(() => {
       inputTimer = null;
-      if (isAvailable()) send('cat:input-beat', pendingBeats);
-      pendingBeats = 0;
+      if (isAvailable()) send('cat:input-beat', { keys: pendingKeys });
+      pendingKeys = 0;
     }, INPUT_BATCH_MS);
   }
 
   function startRhythm(requestPermission) {
-    if (stopInput !== null) return true;
+    if (stopInput !== null) return;
     const native = adapter();
-    if (!native) {
-      send('cat:desktop-notice', 'rhythmUnavailable');
-      return false;
-    }
+    if (!native) return 'rhythmUnavailable';
     try {
-      stopInput = native.startInput(queueBeat, requestPermission);
-      return true;
+      stopInput = native.startInput(queueKeyPresses, requestPermission);
     } catch (error) {
-      if (error.code === 'INPUT_MONITORING_REQUIRED') {
-        send('cat:desktop-notice', 'inputMonitoring');
-      } else {
-        console.error('Could not enable DeskCat input rhythm', error);
-        send('cat:desktop-notice', 'rhythmFailed');
-      }
-      return false;
+      if (error.code === 'INPUT_MONITORING_REQUIRED') return 'inputMonitoring';
+      console.error('Could not enable DeskCat input rhythm', error);
+      return 'rhythmFailed';
     }
+    startKeyboardIdle();
   }
 
   function clearBeats() {
     clearTimeout(inputTimer);
     inputTimer = null;
-    pendingBeats = 0;
-    send('cat:input-beat', 0);
+    pendingKeys = 0;
+    send('cat:input-beat', { keys: 0 });
   }
 
   function stopRhythm() {
+    stopKeyboardIdle();
     stopInput?.();
     stopInput = null;
     clearBeats();
+  }
+
+  function publishSleepMode(mode) {
+    if (mode === sleepMode) return;
+    sleepMode = mode;
+    send('cat:idle-sleep', mode);
+  }
+
+  function pauseIdleSleep() {
+    idleSleepPausedAt ??= performance.now();
+    lastInteractionAt = -Infinity;
+    publishSleepMode('locked');
+  }
+
+  function sampleIdleSleep() {
+    if (!isAvailable()) {
+      pauseIdleSleep();
+      return;
+    }
+
+    const now = performance.now();
+    const secondsSinceKey = keyboardIdle?.secondsSinceKey() ?? Infinity;
+    const secondsSinceActivity = Math.min(secondsSinceKey, (now - lastInteractionAt) / 1000);
+    // Unlocking alone does not wake the cat. Wait for a key or a direct interaction.
+    if (idleSleepPausedAt !== null && secondsSinceActivity < (now - idleSleepPausedAt) / 1000) {
+      idleSleepPausedAt = null;
+    }
+    publishSleepMode(idleSleepPausedAt !== null || secondsSinceActivity >= CAT_IDLE_SECONDS ? 'idle' : null);
+  }
+
+  function noteInteraction() {
+    if (idleSleepTimer === null || !isAvailable()) return;
+    lastInteractionAt = performance.now();
+    idleSleepPausedAt = null;
+    publishSleepMode(null);
+  }
+
+  function startKeyboardIdle() {
+    if (idleSleepTimer === null || stopInput === null || keyboardIdle) return;
+    try {
+      keyboardIdle = adapter()?.startKeyboardIdle() ?? null;
+    } catch (error) {
+      console.error('Could not start the DeskCat keyboard idle timer', error);
+    }
+  }
+
+  function stopKeyboardIdle() {
+    keyboardIdle?.stop?.();
+    keyboardIdle = null;
+  }
+
+  function startIdleSleep() {
+    if (idleSleepTimer !== null) return;
+    idleSleepTimer = setInterval(sampleIdleSleep, IDLE_SLEEP_SAMPLE_MS);
+    startKeyboardIdle();
+    if (!keyboardIdle) lastInteractionAt = performance.now();
+    sampleIdleSleep();
+  }
+
+  function stopIdleSleep() {
+    clearInterval(idleSleepTimer);
+    idleSleepTimer = null;
+    stopKeyboardIdle();
+    idleSleepPausedAt = null;
+    lastInteractionAt = -Infinity;
+    publishSleepMode(null);
   }
 
   function sampleSystem() {
@@ -145,11 +215,10 @@ function createDesktopFeatures(win, store, onChange) {
   }
 
   function startSystem() {
-    if (systemTimer !== null) return true;
+    if (systemTimer !== null) return;
     previousCpu = null;
     sampleSystem();
     systemTimer = setInterval(sampleSystem, SYSTEM_SAMPLE_MS);
-    return true;
   }
 
   function stopSystem() {
@@ -164,6 +233,7 @@ function createDesktopFeatures(win, store, onChange) {
   const controls = {
     perch: { start: startPerch, stop: stopPerch },
     rhythm: { start: startRhythm, stop: stopRhythm },
+    idleSleep: { start: startIdleSleep, stop: stopIdleSleep },
     system: { start: startSystem, stop: stopSystem },
   };
 
@@ -176,17 +246,19 @@ function createDesktopFeatures(win, store, onChange) {
   function start() {
     const available = { ...settings };
     for (const [name, enabled] of Object.entries(settings)) {
-      if (enabled && !controls[name].start(false)) available[name] = false;
+      const error = enabled && controls[name].start(false);
+      if (error) {
+        available[name] = false;
+        send('cat:desktop-notice', error);
+      }
     }
     if (Object.keys(settings).some((name) => available[name] !== settings[name])) save(available);
   }
 
   function setEnabled(name, enabled) {
     if (!Object.hasOwn(controls, name) || settings[name] === enabled) return;
-    if (enabled && !controls[name].start(true)) {
-      onChange();
-      return;
-    }
+    const error = enabled && controls[name].start(true);
+    if (error) return error;
     if (!enabled) controls[name].stop();
     save({ ...settings, [name]: enabled });
     if (enabled && name === 'system') send('cat:action', 'status');
@@ -198,8 +270,10 @@ function createDesktopFeatures(win, store, onChange) {
       reactions.resetActivity();
       publishSurface(null);
       if (settings.rhythm) clearBeats();
+      if (idleSleepTimer !== null) pauseIdleSleep();
     },
     resume() {
+      if (idleSleepTimer !== null) sampleIdleSleep();
       if (settings.perch) pollWindow();
       if (settings.system) sampleSystem();
     },
@@ -210,7 +284,7 @@ function createDesktopFeatures(win, store, onChange) {
     platform?.dispose?.();
   });
 
-  return { start, setEnabled, getState: () => settings, getSnapshot: () => ({ surface, system }) };
+  return { start, setEnabled, noteInteraction, getState: () => settings, getSnapshot: () => ({ surface, system, sleepMode }) };
 }
 
 module.exports = { createDesktopFeatures, windowSurface };

@@ -50,13 +50,13 @@ function createAppearance(win, store, onChange, labels) {
     }
   }
 
-  function showImportError(detail) {
-    if (win.isDestroyed()) return;
+  function showImportError(detail, owner) {
+    if (owner.isDestroyed()) return;
     const options = { type: 'error', message: labels.importError, detail, buttons: [labels.ok] };
-    return isMac ? dialog.showMessageBox(options) : dialog.showMessageBox(win, options);
+    return isMac && owner === win ? dialog.showMessageBox(options) : dialog.showMessageBox(owner, options);
   }
 
-  async function importSheet() {
+  async function importSheet(owner = win) {
     if (importing) return;
     importing = true;
     try {
@@ -67,13 +67,13 @@ function createAppearance(win, store, onChange, labels) {
         properties: ['openFile'],
       };
       if (isMac) app.focus({ steal: true });
-      const selected = await (isMac ? dialog.showOpenDialog(options) : dialog.showOpenDialog(win, options));
-      if (selected.canceled || win.isDestroyed()) return;
+      const selected = await (isMac && owner === win ? dialog.showOpenDialog(options) : dialog.showOpenDialog(owner, options));
+      if (selected.canceled || win.isDestroyed() || owner.isDestroyed()) return;
 
       const source = selected.filePaths[0];
       const bytes = await fs.promises.readFile(source);
       if (!isSpriteSheet(bytes)) {
-        await showImportError(labels.invalidSheet);
+        await showImportError(labels.invalidSheet, owner);
         return;
       }
       const id = createHash('sha256').update(bytes).digest('hex');
@@ -90,7 +90,7 @@ function createAppearance(win, store, onChange, labels) {
       save({ skin: id }, [...imported, entry]);
     } catch (error) {
       console.error('Could not import the DeskCat sprite sheet', error);
-      await showImportError(labels.importFailed);
+      await showImportError(labels.importFailed, owner);
     } finally {
       importing = false;
     }

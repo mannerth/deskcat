@@ -1,22 +1,29 @@
 DeskCat — bundled asset credits
 ==================================
 
-These asset bundles are included so you can get the cat running instantly.
-The SOURCE CODE of DeskCat is MIT licensed, but these art/sound assets are
-the work of their original creators and remain under THEIR licenses. Please
-credit them and check their terms if you redistribute.
+DeskCat source code is MIT licensed. The files listed below are inherited
+media and use their rights holders' terms. The contest source package omits
+the inherited sprite, audio and demo media. Its cat is drawn by Canvas code.
 
 cat-art.zip
 -----------
-- cat.png — pixel cat sprite sheet from the "Cat Pack" by octopusinkus.
+- cat.png is the Cat Pack sprite sheet by octopusINKUS.
   Source: https://octopusinkus.itch.io/cat-pack
-  Please support / credit the artist.
+  The author describes use conditions in the comments on the source page.
+  Permission for redistribution in this fork has not been established.
 
 cat-sounds.zip
 --------------
 - meow.mp3, beg.mp3, purr.mp3, snore.mp3, chirp.mp3, grumpy.mp3
-  Royalty-free / CC0 cat sounds sourced from Pixabay / Freesound.
-  See https://pixabay.com/sound-effects/search/cat/ and https://freesound.org
+  Upstream cites Pixabay and Freesound. It gives no item URLs, author names,
+  or per-file license records, so a license for each clip is unverified.
+  Pixabay terms: https://pixabay.com/service/license-summary/
+  Freesound license guide: https://freesound.org/help/faq/#licenses
+
+Upstream demo and preview
+-------------------------
+The baseline at https://github.com/coglabss/deskcat includes the original
+demo and preview. Record new footage for the contest using the Canvas cat.
 
 If you are the author of any asset here and would like it removed or credited
 differently, please open an issue.

@@ -1,7 +1,7 @@
 // Frame metadata for the octopusinkus "Cat Pack" sheet:
-//   assets/cats/Cat_Sprite_Sheet_Black.png  (384x288 = 12 cols x 9 rows of 32x32)
-// Frame counts per row were measured from the sheet. Side-view rows face LEFT in
-// the source art; loop.js mirrors them when the cat moves right.
+//   assets/cats/cat.png  (384x288 = 12 cols x 9 rows of 32x32)
+// Frame counts per row were measured from the sheet. Side-view rows face right in
+// the source art; loop.js mirrors them when the cat faces left.
 // Clip KEYS (idle/walk/run/sit/lick/paw/yarn/sleep) are referenced by other modules.
 const SPRITE_DIMENSIONS = { width: 384, height: 288 };
 const COATS = {
@@ -23,6 +23,7 @@ const SPRITES = {
     sit:   { sheet: 'main', row: 0, frames: 9,  fps: 4,  loop: true }, // reuse sitting, slower
     lick:  { sheet: 'main', row: 2, frames: 11, fps: 8,  loop: true }, // groom / lick (used for EAT)
     paw:   { sheet: 'main', row: 3, frames: 6,  fps: 8,  loop: true }, // low crouch (used for BEG)
+    typing: { sheet: 'main', row: 3, col: 3, frames: 3, fps: 12, loop: true }, // paw reaches forward
     walk:  { sheet: 'main', row: 5, frames: 10, fps: 10, loop: true }, // side walk cycle
     run:   { sheet: 'main', row: 6, frames: 10, fps: 14, loop: true }, // low fast run
     yarn:  { sheet: 'main', row: 7, frames: 11, fps: 10, loop: true }, // play with pink yarn ball

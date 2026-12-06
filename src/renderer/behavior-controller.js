@@ -3,7 +3,7 @@ const STATES = {
   DRAGGED:   { name: 'DRAGGED',   anim: 'idle',  sound: null,    moodState: 'active' },
   FALLING:   { name: 'FALLING',   anim: 'idle',  sound: null,    moodState: 'active' },
   CHASE:     { name: 'CHASE',     anim: 'run',   sound: null,    moodState: 'active' },
-  BEAT:      { name: 'BEAT',      anim: 'paw',   sound: null,    moodState: 'active' },
+  TYPING:    { name: 'TYPING',    anim: 'typing', sound: null,   moodState: 'active' },
   YAWN:      { name: 'YAWN',      anim: 'yawn',  sound: null,    moodState: 'resting' },
   EAT:       { name: 'EAT',       anim: 'lick',  sound: 'chirp', moodState: 'active' },
   BEG:       { name: 'BEG',       anim: 'paw',   sound: 'beg',   moodState: 'resting' },

@@ -1,24 +1,81 @@
-const { isInputPress } = require('../src/main/platform/windows');
+jest.mock('electron', () => ({}));
+jest.mock('koffi', () => ({
+  load: jest.fn(),
+  struct: jest.fn(),
+  pointer: jest.fn(),
+  sizeof: (type) => type === 'void *' ? 8 : 24,
+}));
+
+const ffi = require('koffi');
+const { createWindowsAdapter, isKeyPress } = require('../src/main/platform/windows');
 const { windowSurface } = require('../src/main/desktop-features');
 const { cpuTotals, cpuUsage, memoryUsage, SystemReactions } = require('../src/main/system-stats');
 const { Mover } = require('../src/renderer/mover');
 const { WindowPerch, windowLanding } = require('../src/renderer/window-perch');
 const { BehaviorController, STATES } = require('../src/renderer/behavior-controller');
 
-test('Windows rhythm counts only keyboard presses and mouse button presses', () => {
+test('Windows rhythm accepts key-down events and ignores mouse clicks', () => {
   const header = 24;
   const packet = Buffer.alloc(48);
   packet.writeUInt32LE(1);
-  expect(isInputPress(packet, header, packet.length)).toBe(true);
+  expect(isKeyPress(packet, header, packet.length)).toBe(true);
   packet.writeUInt16LE(1, header + 2);
-  expect(isInputPress(packet, header, packet.length)).toBe(false);
+  expect(isKeyPress(packet, header, packet.length)).toBe(false);
   packet.writeUInt32LE(0);
-  expect(isInputPress(packet, header, packet.length)).toBe(false);
+  expect(isKeyPress(packet, header, packet.length)).toBe(false);
   packet.writeUInt16LE(0x0040, header + 4);
-  expect(isInputPress(packet, header, packet.length)).toBe(true);
+  expect(isKeyPress(packet, header, packet.length)).toBe(false);
   packet.writeUInt16LE(0x0080, header + 4);
-  expect(isInputPress(packet, header, packet.length)).toBe(false);
-  expect(isInputPress(packet, header, header - 1)).toBe(false);
+  expect(isKeyPress(packet, header, packet.length)).toBe(false);
+  expect(isKeyPress(packet, header, header - 1)).toBe(false);
+});
+
+test('Windows typing and sleep can share the same raw keyboard registration', () => {
+  jest.useFakeTimers();
+  const register = jest.fn(() => 1);
+  const readInput = (_handle, _rawData, packet) => {
+    packet.writeUInt32LE(1);
+    return 28;
+  };
+  ffi.load.mockReturnValue({
+    func(signature, name) {
+      if (name === 'RegisterRawInputDevices') return register;
+      if (signature.includes('GetRawInputData')) return readInput;
+      return jest.fn();
+    },
+  });
+  const win = {
+    hookWindowMessage: jest.fn(),
+    unhookWindowMessage: jest.fn(),
+    getNativeWindowHandle: () => Buffer.alloc(8),
+    isDestroyed: () => false,
+  };
+  try {
+    const adapter = createWindowsAdapter(win);
+    const rhythm = jest.fn();
+    const stopRhythm = adapter.startInput(rhythm);
+    const idle = adapter.startKeyboardIdle();
+    const receive = win.hookWindowMessage.mock.calls[0][1];
+    expect(register).toHaveBeenCalledTimes(1);
+
+    jest.advanceTimersByTime(5000);
+    receive(null, Buffer.alloc(8));
+    expect(rhythm).toHaveBeenCalledWith(1);
+    expect(idle.secondsSinceKey()).toBe(0);
+
+    stopRhythm();
+    jest.advanceTimersByTime(3000);
+    receive(null, Buffer.alloc(8));
+    expect(rhythm).toHaveBeenCalledTimes(1);
+    expect(idle.secondsSinceKey()).toBe(0);
+    expect(win.unhookWindowMessage).not.toHaveBeenCalled();
+
+    idle.stop();
+    expect(win.unhookWindowMessage).toHaveBeenCalledTimes(1);
+    expect(register).toHaveBeenCalledTimes(2);
+  } finally {
+    jest.useRealTimers();
+  }
 });
 
 test('projects foreground geometry into the overlay and excludes other displays', () => {

@@ -30,14 +30,17 @@ function createReminders(win, store, onChange) {
   return {
     getState: () => ({ ...timers.enabled, pomodoro: timers.pomodoro }),
     startPomodoro() {
+      if (timers.pomodoro) return;
       timers.startPomodoro();
       publishPomodoro();
     },
-    togglePause() {
+    setPomodoroPaused(paused) {
+      if (!timers.pomodoro || (timers.pomodoro.deadline === null) === paused) return;
       timers.togglePause();
       publishPomodoro();
     },
     cancelPomodoro() {
+      if (!timers.pomodoro) return;
       timers.cancelPomodoro();
       publishPomodoro();
     },

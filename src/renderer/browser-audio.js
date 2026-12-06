@@ -17,6 +17,7 @@ function makeBrowserAudio(volume = 0.7) {
   }
   return {
     setVolume(v) { for (const a of Object.values(cache)) a.volume = v; },
+    stopAll() { for (const a of Object.values(cache)) a.pause(); },
     play(name) {
       const a = cache[name];
       if (!a) return;

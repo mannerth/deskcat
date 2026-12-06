@@ -1,6 +1,6 @@
 const { screen } = require('electron');
 
-function createChase(win) {
+function createChase(win, onChange) {
   let mode = 'off';
   let timer = null;
   let lastTarget = null;
@@ -31,6 +31,7 @@ function createChase(win) {
     mode = nextMode;
     publish(true);
     timer = mode === 'off' ? null : setInterval(publish, 33);
+    onChange();
   }
 
   win.once('closed', () => clearInterval(timer));

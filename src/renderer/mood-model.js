@@ -1,4 +1,5 @@
-const clamp = (v) => Math.max(0, Math.min(100, v));
+const MAX_STAT = 100;
+const clamp = (v) => Math.max(0, Math.min(MAX_STAT, v));
 
 const RATES = {
   hungerPerSec: 0.3,
@@ -14,6 +15,8 @@ class MoodModel {
     this.energy = init.energy ?? 80;
     this.happiness = init.happiness ?? 50;
   }
+
+  get fullyRested() { return this.energy >= MAX_STAT; }
 
   snapshot() {
     return { hunger: this.hunger, energy: this.energy, happiness: this.happiness };

@@ -4,21 +4,16 @@ const INPUT_SINK = 0x100;
 const REMOVE_DEVICE = 1;
 const FRAME_BOUNDS = 9;
 const CLOAKED = 14;
-const MOUSE_BUTTON_DOWN = 0x0155;
 const KEY_UP = 1;
 
 function readHandle(buffer) {
   return buffer.length === 8 ? buffer.readBigUInt64LE() : BigInt(buffer.readUInt32LE());
 }
 
-function isInputPress(buffer, headerSize, bytesRead) {
-  if (bytesRead < headerSize || bytesRead > buffer.length) return false;
-  const type = buffer.readUInt32LE(0);
-  if (type === 1 && bytesRead >= headerSize + 4) {
-    return (buffer.readUInt16LE(headerSize + 2) & KEY_UP) === 0;
-  }
-  return type === 0 && bytesRead >= headerSize + 6
-    && (buffer.readUInt16LE(headerSize + 4) & MOUSE_BUTTON_DOWN) !== 0;
+function isKeyPress(buffer, headerSize, bytesRead) {
+  return bytesRead >= headerSize + 4 && bytesRead <= buffer.length
+    && buffer.readUInt32LE(0) === 1
+    && (buffer.readUInt16LE(headerSize + 2) & KEY_UP) === 0;
 }
 
 function createWindowsAdapter(win, screen) {
@@ -78,7 +73,10 @@ function createWindowsAdapter(win, screen) {
     return { percent, onBattery: power[0] === 0 };
   }
 
-  function startInput(onBeat) {
+  const keyListeners = new Set();
+  let stopKeyboard = null;
+
+  function registerKeyboard() {
     const Device = ffi.struct({
       usagePage: 'uint16_t',
       usage: 'uint16_t',
@@ -89,7 +87,7 @@ function createWindowsAdapter(win, screen) {
       ffi.pointer(Device), 'uint32_t', 'uint32_t',
     ]);
     const readInput = user.func('uint32_t __stdcall GetRawInputData(void * input, uint32_t command, void * data, void * size, uint32_t headerSize)');
-    const devices = (flags, target) => [2, 6].map((usage) => ({ usagePage: 1, usage, flags, target }));
+    const keyboard = (flags, target) => [{ usagePage: 1, usage: 6, flags, target }];
     const deviceSize = ffi.sizeof(Device);
     const headerSize = 8 + 2 * ffi.sizeof('void *');
     const packet = Buffer.alloc(128);
@@ -98,21 +96,39 @@ function createWindowsAdapter(win, screen) {
       length.writeUInt32LE(packet.length);
       const count = readInput(readHandle(lParam), RAW_DATA, packet, length, headerSize);
       // Inspect only the device type and press flags. Discard the packet immediately.
-      const press = isInputPress(packet, headerSize, count);
+      const pressed = isKeyPress(packet, headerSize, count);
       packet.fill(0);
-      if (press) onBeat(1);
+      if (pressed) {
+        for (const listener of keyListeners) listener(1);
+      }
     });
-    if (!register(devices(INPUT_SINK, readHandle(win.getNativeWindowHandle())), 2, deviceSize)) {
+    if (!register(keyboard(INPUT_SINK, readHandle(win.getNativeWindowHandle())), 1, deviceSize)) {
       win.unhookWindowMessage(WM_INPUT);
       throw new Error('Windows could not enable input rhythm.');
     }
     return () => {
       if (!win.isDestroyed()) win.unhookWindowMessage(WM_INPUT);
-      register(devices(REMOVE_DEVICE, null), 2, deviceSize);
+      register(keyboard(REMOVE_DEVICE, null), 1, deviceSize);
     };
   }
 
-  return { frontWindow, battery, startInput };
+  function startInput(onPress) {
+    if (stopKeyboard === null) stopKeyboard = registerKeyboard();
+    keyListeners.add(onPress);
+    return () => {
+      if (!keyListeners.delete(onPress) || keyListeners.size > 0) return;
+      stopKeyboard();
+      stopKeyboard = null;
+    };
+  }
+
+  function startKeyboardIdle() {
+    let lastKeyAt = performance.now();
+    const stop = startInput(() => { lastKeyAt = performance.now(); });
+    return { secondsSinceKey: () => (performance.now() - lastKeyAt) / 1000, stop };
+  }
+
+  return { frontWindow, battery, startInput, startKeyboardIdle };
 }
 
-module.exports = { createWindowsAdapter, isInputPress };
+module.exports = { createWindowsAdapter, isKeyPress };
