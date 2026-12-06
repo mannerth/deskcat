@@ -6,7 +6,7 @@ DeskCat 是一只 Windows / macOS 桌面猫。本项目参加「协同码力实�
 
 ## 上游来源与增量贡献
 
-上游是 Ashok Kumar 的 [coglabss/deskcat](https://github.com/coglabss/deskcat)，源码采用 MIT 许可证。本项目以 [`b571847`（2026-06-14）](https://github.com/coglabss/deskcat/tree/b5718472223bdb23d01abf92dae7bbd8d7de39b1) 为对照基线。上游已具备漫游、抚摸、逗玩、拖拽、初始心情模型、音效和托盘菜单。[上游演示视频](https://github.com/coglabss/deskcat/blob/b5718472223bdb23d01abf92dae7bbd8d7de39b1/docs/demo.mp4) 展示的是这一版。
+上游是 Ashok Kumar 的 [coglabss/deskcat](https://github.com/coglabss/deskcat)，源码采用 MIT 许可证。本项目以 [`b571847`（2026-06-14）](https://github.com/coglabss/deskcat/tree/b5718472223bdb23d01abf92dae7bbd8d7de39b1) 为对照基线。上游已具备漫游、抚摸、逗玩、拖拽、初始心情模型、音效和托盘菜单。[上游 README](https://github.com/coglabss/deskcat/blob/b5718472223bdb23d01abf92dae7bbd8d7de39b1/README.md) · [上游演示视频](https://github.com/coglabss/deskcat/blob/b5718472223bdb23d01abf92dae7bbd8d7de39b1/docs/demo.mp4)
 
 | 本项目的增量 | 如何验证 |
 | --- | --- |
@@ -45,71 +45,28 @@ npm.cmd start
 
 本地需要自定义外观时，可通过设置导入有权使用的 384 × 288 PNG 精灵表，布局为 12 列 × 9 行，每帧 32 × 32。也可将有权使用的 PNG 放到 `assets/cats/cat.png`。可选音效放在 `assets/sounds/`，支持 `meow.mp3`、`beg.mp3`、`purr.mp3`、`snore.mp3`、`chirp.mp3`、`grumpy.mp3`。素材的使用与分发条件见[第三方资源与许可证](#第三方资源与许可证)。
 
-## 🎮 Controls
+## 使用方式
 
-| Action | Result |
-|--------|--------|
-| Single-click the cat | pet it (purr + ❤️) |
-| Double-click the cat | play (yarn 🧶) |
-| Click, drag, and release | move the cat, then watch it drop and bounce |
-| Right-click the cat | Feed · Play · Sleep · View status · Settings |
-| **Open the tray or menu bar icon** | Cat actions · Keep status visible · Pomodoro · Desktop features · Mute · Start at login · Settings · Quit |
+| 操作 | 结果 |
+| --- | --- |
+| 单击猫咪 | 抚摸并显示爱心 |
+| 双击猫咪 | 逗玩 |
+| 拖拽后松手 | 猫咪落下，速度足够时回弹 |
+| 右键猫咪，或在 macOS 按住 Control 单击 | 喂食、逗玩、睡觉、查看状态、设置 |
+| 点击菜单栏或托盘的 DeskCat 图标 | 打开状态常驻、番茄钟、桌面功能、静音和退出等快捷入口 |
 
-Choose **Follow cursor** or **Laser pointer** under **Settings → Desktop → Chase mode**
-to start a chase. **View status** shows hunger, energy, and happiness. DeskCat saves those
-values between launches and adjusts them for time away.
+- **设置 → 猫咪**可以改名、换毛色、调整尺寸和音量，或导入精灵表。
+- **设置 → 桌面**可以选活动屏幕、开启光标或激光笔追逐、启用系统状态提示。外接显示器断开时暂用主显示器。macOS 的「登录时启动」只在打包版提供。
+- **番茄钟**可从菜单栏、托盘或 **设置 → 提醒** 启动，一轮为 25 分钟专注和 5 分钟休息。支持暂停、继续和取消。起身与喝水提醒在 **设置 → 提醒** 中分别开启。
+- **桌面功能**可切换前台窗口停靠、输入节拍和空闲时安静睡觉。macOS 的输入节拍需要系统的输入监控授权。精灵表正常加载时会显示像素键盘。
 
-**Settings → Cat** offers three coats, three sizes (48 / 64 / 96 px), and a custom
-name. **Import sprite sheet** adds a 384 × 288 PNG with the default 12 × 9
-layout of 32 × 32 frames. Imported sheets and appearance choices are kept
-between launches.
+完整入口、默认值和运行条件见[已实现功能](开发文档.md#已实现的单猫功能)。
 
-**Settings** opens from the menu bar, tray, or the cat’s right-click menu. It
-brings appearance, volume, display, and the desktop feature and reminder switches
-into one window that follows the normal application window order. DeskCat remembers the selected display and uses the primary one
-while that display is disconnected. The cat and effects render at the monitor’s
-pixel density while keeping their logical size.
+## 打包与测试
 
-Start a 25-minute Pomodoro from the tray or **Settings → Reminders**. A 5-minute
-break follows. Both entry points show the countdown and let you pause, resume,
-or cancel. You can also see the countdown in the cat's status bubble.
-Enable stand-up reminders after 50 minutes of continuous computer activity or
-water reminders every 60 minutes. The cat runs to the center and shows a
-message when a reminder is due. While the cat is asleep on an unlocked desktop,
-it shows the message where it is and stays quiet. A locked or suspended desktop
-defers reminders until the session is available.
+在仓库根目录操作。以下打包命令在安装依赖时跳过开发版 Electron 下载，由打包步骤获取目标运行时。需要用 `npm start` 调试时，按上方启动步骤正常安装依赖。
 
-Use **Desktop features** in the tray or menu bar for input rhythm, window
-perching, and quiet sleep. **Settings → Desktop** also contains these switches
-and the system status switch.
-
-- **Perch on active window** follows the top edge of an active window on the
-  cat’s display. The cat can walk, sleep, or land on the edge after a drop.
-- **Input rhythm** makes the cat type on a pixel keyboard to the pace of your
-  key presses.
-  On macOS, grant the packaged app access under **System Settings → Privacy &amp;
-  Security → Input Monitoring**, then reopen DeskCat and enable the feature.
-- **Sleep quietly when inactive** is on by default. The cat stays still and
-  silent after ten seconds without activity or as soon as the screen locks.
-  On an unlocked desktop, interact directly with the cat to wake it. Typing
-  counts as activity only while **Input rhythm** is enabled and has any required
-  system permission.
-- **System status and nudges** adds CPU, memory, and battery readings to
-  **View status**. The cat yawns on low battery, sweats under sustained load,
-  and shows a bedtime bubble after 15 minutes of activity between 11 p.m. and
-  6 a.m.
-
-The tray icon lives in the notification area (Windows: bottom-right by the
-clock — click the `^` to show hidden icons; macOS: the menu bar, top-right).
-On macOS, **Start at login** appears in the packaged app's menu bar menu and under **Settings → Desktop**.
-
-## 📦 Build a standalone app
-
-Run these commands from the repository root with Node.js 22 and npm 10. Builds
-without the upstream media bundles use the built-in Canvas cat. Local custom
-files in `assets/` remain available to the packaged app.
-
-### Windows x64 (PowerShell)
+### Windows x64（PowerShell 命令）
 
 ```powershell
 $env:ELECTRON_SKIP_BINARY_DOWNLOAD = '1'
@@ -119,10 +76,9 @@ npm.cmd test -- --runInBand
 npm.cmd run dist -- --platform=win32 --arch=x64
 ```
 
-Run `dist/DeskCat-win32-x64/DeskCat.exe` from its folder. To make a portable ZIP,
-archive the entire `dist/DeskCat-win32-x64/` folder.
+在生成目录中运行 `dist/DeskCat-win32-x64/DeskCat.exe`。制作便携包时压缩 `dist/DeskCat-win32-x64/` 整个目录。
 
-### macOS (Terminal)
+### macOS（终端）
 
 ```sh
 deskcat_arch=$(node -p 'process.arch')
@@ -132,44 +88,13 @@ npm run dist -- --platform=darwin --arch="$deskcat_arch"
 codesign --verify --deep --strict "dist/DeskCat-darwin-$deskcat_arch/DeskCat.app"
 ```
 
-Use arm64 Node.js for Apple Silicon and x64 Node.js for Intel. Run the generated
-`DeskCat.app` from `dist/DeskCat-darwin-<arch>/`. This build uses an ad hoc
-signature by default. Both builds download the Electron runtime at packaging
-time. Run `npm ci` without `ELECTRON_SKIP_BINARY_DOWNLOAD` when you need `npm start`
-for development. For ZIP steps, cross-building, and local Electron downloads,
-see [the full build guide](开发文档.md#安装打包与发布).
+应用输出到 `dist/DeskCat-darwin-<arch>/DeskCat.app`，默认采用 ad hoc 签名。压缩、交叉打包、签名和运行时缓存步骤见[完整打包指南](开发文档.md#安装打包与发布)。
 
-## ⚙️ Customize
+### 验证范围
 
-- **Animations** — `src/renderer/sprite-config.js` (`row`, `col`, `frames`, `fps` per clip)
-- **Sounds** — adjust volume in **Settings** or replace files in `assets/sounds/` to change the sound effects.
-- **Personality** — tuning constants in `src/renderer/mood-model.js`
-- **Ambient meow frequency** — the `Math.random() < 0.04` check in `src/renderer/loop.js`
-
-## 🧪 Tests
-
-```bash
-npm test
-```
-
-Jest covers the mood model, behavior, animation, movement, input handling,
-desktop features, and reminder scheduling.
-
-## 🧠 How it works
-
-- **Main process** (`src/main/`): transparent always-on-top overlay window,
-  mouse click-through toggling, system tray, autostart, single-instance lock.
-- **Renderer** (`src/renderer/`): a tiny engine — `MoodModel` → `BehaviorController`
-  → `Mover` / `AnimationPlayer` / `AudioManager` → canvas, driven by a rAF loop.
-
-The full design spec and implementation plan live in `docs/superpowers/`.
-
-## 💻 Platform support
-
-- **Windows 10/11** — ✅ fully supported
-- **macOS** — Apple Silicon and Intel builds, with Input Monitoring permission for Input rhythm.
-- **Linux** — may work, but transparency & always-on-top depend on your
-  compositor (untested).
+- **自动化测试**覆盖互动与渲染、心情计算、计时提醒、窗口停靠和菜单设置。
+- **macOS**已构建 Apple Silicon 和 Intel 版本。当前参赛版在 Apple Silicon 上实机验证了喂食和重启恢复。
+- **Windows**已生成 x64 包并检查可执行文件与原生依赖的架构。当前参赛版的 Windows 实机启动待复测。查看[平台验证记录](开发文档.md#windows-基线验证记录)。
 
 ## 技术栈
 
@@ -193,7 +118,3 @@ Electron 31.7.7 提供主进程、托盘与透明窗口。渲染进程使用 Jav
 | --- | --- | --- |
 | 第一成员 | 霍华德 | 功能开发、测试、演示视频录制 |
 | 第二成员 | 张鑫兵 | 功能开发、测试 |
-
----
-
-Contributions welcome! Open an issue or PR. 🐈‍⬛
