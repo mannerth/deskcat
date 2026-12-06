@@ -71,6 +71,7 @@ async function startRenderer(energy, chaseMode = 'cursor', { muted = true, sleep
   return {
     action: (type) => events.get('cat:action')(null, type),
     inputBeat: (keys) => events.get('cat:input-beat')(null, { keys }),
+    setSurface: (surface) => events.get('cat:perch')(null, surface),
     idleSleep: (mode) => events.get('cat:idle-sleep')(null, mode),
     reminder: (kind) => events.get('cat:reminder')(null, [kind]),
     setMuted: (muted) => events.get('cat:mute')(null, muted),
@@ -121,6 +122,23 @@ test('the built-in cat remains visible and responds to feeding without a sprite 
   expect(cat.state).toBe('EAT');
   expect(cat.particles).toContain('🍖');
   expect(cat.showsFallbackCat).toBe(true);
+});
+
+test.each([[500, 595], [2200, 242]])('the cat falls to the desktop if its window perch disappears after %i ms', async (elapsed, height) => {
+  const cat = await startRenderer(30, 'off');
+  cat.setSurface({ id: 'window', left: 200, right: 800, top: 300 });
+  cat.advance(elapsed);
+  const before = cat.y;
+  expect(before).toBeCloseTo(height);
+
+  cat.setSurface(null);
+  cat.advance(50);
+  expect(cat.state).toBe('FALLING');
+  cat.advance(250);
+  expect(cat.y).toBeGreaterThan(before);
+  cat.advance(3000);
+  expect(cat.y).toBe(736);
+  expect(cat.state).toBe('REST');
 });
 
 test('manual sleep recovers from current energy and resumes following at full energy', async () => {

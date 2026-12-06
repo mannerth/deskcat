@@ -20,7 +20,7 @@ function windowSurface(rect, area) {
   return { id: rect.id, left, right, top };
 }
 
-function createDesktopFeatures(win, store, onChange) {
+function createDesktopFeatures(win, store, onChange, getSettingsPerch = () => null) {
   const saved = store.get('desktopFeatures', {}) ?? {};
   let settings = {
     perch: saved.perch === true,
@@ -31,6 +31,7 @@ function createDesktopFeatures(win, store, onChange) {
   const reactions = new SystemReactions(store.get('lastNightNudge', ''));
   let platform;
   let surface = null;
+  let focusedSettingsSurfaceId = null;
   let system = null;
   let sleepMode = null;
   let perchTimer = null;
@@ -69,8 +70,17 @@ function createDesktopFeatures(win, store, onChange) {
   }
 
   function pollWindow() {
-    const front = isAvailable() ? adapter()?.frontWindow() : null;
-    publishSurface(windowSurface(front, win.getContentBounds()));
+    if (!isAvailable()) {
+      publishSurface(null);
+      return;
+    }
+    const settingsTarget = getSettingsPerch();
+    const front = settingsTarget ?? adapter()?.frontWindow();
+    const next = windowSurface(front, win.getContentBounds());
+    const settingsSurfaceId = settingsTarget && next ? next.id : null;
+    if (settingsSurfaceId !== null && settingsSurfaceId !== focusedSettingsSurfaceId) noteInteraction();
+    focusedSettingsSurfaceId = settingsSurfaceId;
+    publishSurface(next);
   }
 
   function startPerch() {
@@ -83,6 +93,7 @@ function createDesktopFeatures(win, store, onChange) {
   function stopPerch() {
     clearInterval(perchTimer);
     perchTimer = null;
+    focusedSettingsSurfaceId = null;
     publishSurface(null);
   }
 

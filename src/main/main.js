@@ -109,7 +109,7 @@ if (!gotLock) {
     chase = createChase(win, refreshSettings);
     appearance = createAppearance(win, store, refreshSettings, strings.appearance);
     reminders = createReminders(win, store, refreshSettings);
-    desktop = createDesktopFeatures(win, store, refreshSettings);
+    desktop = createDesktopFeatures(win, store, refreshSettings, () => settingsWindow?.getPerchTarget());
     settingsWindow = createSettingsWindow(win, { getState, setState, setVolume, appearance, chase, reminders, desktop }, strings);
     menus = createCatMenus(win, {
       getState, setState, appearance, reminders, desktop, openSettings: settingsWindow.open,

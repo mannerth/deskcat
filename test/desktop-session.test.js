@@ -8,12 +8,14 @@ jest.mock('electron', () => {
   };
 });
 jest.mock('../src/main/platform/macos', () => ({ createMacAdapter: jest.fn() }));
+jest.mock('../src/main/platform/windows', () => ({ createWindowsAdapter: jest.fn() }));
 
 const { EventEmitter } = require('node:events');
 const { powerMonitor } = require('electron');
 const { createReminders } = require('../src/main/reminders');
 const { createDesktopFeatures } = require('../src/main/desktop-features');
 const { createMacAdapter } = require('../src/main/platform/macos');
+const { createWindowsAdapter } = require('../src/main/platform/windows');
 const { DURATIONS } = require('../src/main/reminder-timers');
 const platformProperty = Object.getOwnPropertyDescriptor(process, 'platform');
 
@@ -64,6 +66,36 @@ test('a lock between reminder ticks resets continuous standing activity', () => 
   jest.setSystemTime(DURATIONS.stand * 2 - 1000);
   jest.advanceTimersByTime(1000);
   expect(win.webContents.send).toHaveBeenCalledWith('cat:reminder', ['stand']);
+});
+
+test('Windows perches on focused settings, clears its desktop target, and stays asleep on unlock', () => {
+  Object.defineProperty(process, 'platform', { value: 'win32' });
+  win.getContentBounds = () => ({ x: 0, y: 0, width: 1200, height: 800 });
+  const frontWindow = jest.fn(() => ({ id: 'app', x: 10, y: 30, width: 900, height: 650 }));
+  createWindowsAdapter.mockReturnValue({ frontWindow });
+  const store = { get: (key, fallback) => key === 'desktopFeatures' ? { perch: true } : fallback };
+  const getSettingsPerch = jest.fn(() => null);
+  const desktop = createDesktopFeatures(win, store, jest.fn(), getSettingsPerch);
+  desktop.start();
+  expect(desktop.getSnapshot().surface.id).toBe('app');
+  jest.advanceTimersByTime(10000);
+  expect(desktop.getSnapshot().sleepMode).toBe('idle');
+
+  getSettingsPerch.mockReturnValue({ id: 'settings-19', x: 500, y: 90, width: 590, height: 690 });
+  jest.advanceTimersByTime(200);
+  expect(desktop.getSnapshot()).toMatchObject({
+    surface: { id: 'settings-19', left: 500, right: 1090, top: 90 }, sleepMode: null,
+  });
+
+  powerMonitor.emit('lock-screen');
+  expect(desktop.getSnapshot()).toMatchObject({ surface: null, sleepMode: 'locked' });
+  powerMonitor.emit('unlock-screen');
+  expect(desktop.getSnapshot()).toMatchObject({ surface: { id: 'settings-19' }, sleepMode: 'idle' });
+
+  frontWindow.mockReturnValue(null);
+  getSettingsPerch.mockReturnValue(null);
+  jest.advanceTimersByTime(200);
+  expect(desktop.getSnapshot().surface).toBeNull();
 });
 
 test('with input monitoring enabled, quiet sleep follows key activity and survives a mouse unlock', () => {

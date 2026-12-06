@@ -4,10 +4,13 @@ jest.mock('electron', () => {
     app: { focus: jest.fn() },
     ipcMain: Object.assign(new EventEmitter(), { handle: jest.fn(), removeHandler: jest.fn() }),
     BrowserWindow: jest.fn(() => Object.assign(new EventEmitter(), {
+      id: 19,
       webContents: new EventEmitter(),
       isDestroyed: () => false,
-      isMinimized: () => false,
+      isMinimized: jest.fn(() => false),
       isVisible: () => true,
+      isFocused: jest.fn(() => false),
+      getBounds: () => ({ x: 200, y: 130, width: 590, height: 690 }),
       removeMenu: jest.fn(),
       setAlwaysOnTop: jest.fn(),
       setVisibleOnAllWorkspaces: jest.fn(),
@@ -38,6 +41,13 @@ test('settings opens and refocuses as a regular window', () => {
     expect(panel.show).toHaveBeenCalledTimes(1);
     settings.open();
     expect(panel.focus).toHaveBeenCalledTimes(1);
+    expect(settings.getPerchTarget()).toBeNull();
+    panel.isFocused.mockReturnValue(true);
+    expect(settings.getPerchTarget()).toEqual({ id: 'settings-19', x: 200, y: 130, width: 590, height: 690 });
+    panel.isMinimized.mockReturnValue(true);
+    expect(settings.getPerchTarget()).toBeNull();
+    panel.emit('closed');
+    expect(settings.getPerchTarget()).toBeNull();
   } finally {
     parent.emit('closed');
   }

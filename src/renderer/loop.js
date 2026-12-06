@@ -331,6 +331,11 @@ function updateMovement(dt, clock, now) {
       decisionRemaining = 0;
       return;
     }
+    if (mover.falling) {
+      useState(STATES.FALLING);
+      decisionRemaining = 0;
+      return;
+    }
     if (wasAttached !== perch.attached) decisionRemaining = 0;
   }
 

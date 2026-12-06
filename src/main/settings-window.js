@@ -144,7 +144,12 @@ function createSettingsWindow(parent, { getState, setState, setVolume, appearanc
     panel.loadFile(path.join(__dirname, '../renderer/settings.html'));
   }
 
-  return { open, refresh, showError };
+  function getPerchTarget() {
+    if (!panel || panel.isDestroyed() || !panel.isVisible() || panel.isMinimized() || !panel.isFocused()) return null;
+    return { id: `settings-${panel.id}`, ...panel.getBounds() };
+  }
+
+  return { open, refresh, showError, getPerchTarget };
 }
 
 module.exports = { createSettingsWindow };

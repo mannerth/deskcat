@@ -30,6 +30,7 @@ class WindowPerch {
   update(target, mover, dt) {
     const next = perchRange(target, mover);
     if (!next) {
+      if (this.range) mover.startFall();
       this.reset();
       return false;
     }
